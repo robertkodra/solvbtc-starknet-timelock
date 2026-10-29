@@ -1,0 +1,19 @@
+{
+  "description": "Cap Ethereum -> Starknet inbound at 5 SolvBTC per 24h and switch inbound limits on",
+  "salt": "0x1",
+  "calls": [
+    {
+      "to": "adapter",
+      "entrypoint": "set_rate_limits",
+      "args": {
+        "rate_limits": [{ "dst_eid": 30101, "limit": "5000000000000000000", "window": 86400 }],
+        "direction": { "$enum": "Inbound" }
+      }
+    },
+    {
+      "to": "adapter",
+      "entrypoint": "set_rate_limits_enabled",
+      "args": { "enabled": { "is_outbound_enabled": true, "is_inbound_enabled": true } }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+target/
+node_modules/
+.snfoundry_cache/
+.env*
+.DS_Store
+scripts/out/
+# fetched by scripts/check-layerzero-class.sh
+vendor/lz-monorepo-external/

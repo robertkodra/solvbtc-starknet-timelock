@@ -1,0 +1,120 @@
+# SolvBTC Starknet OFT timelock
+
+This puts every admin seat of Solv's SolvBTC LayerZero OFT on Starknet behind a 72h OpenZeppelin `TimelockController`. LayerZero's contracts are unchanged: the timelock takes over the seats they already have.
+
+**Status:** not deployed and not audited. `SOLV_MULTISIG` must be set to Solv's multisig before deploying.
+
+## Seats
+
+| Seat | Before | After |
+|---|---|---|
+| Adapter `owner`: rate limits, peers, fees, enforced options, msg inspector, upgrades | Owner account | Timelock |
+| Adapter `DEFAULT_ADMIN_ROLE` | Owner account | Timelock |
+| Adapter `PAUSE_MANAGER_ROLE` (pause and unpause) | — | Multisig, instant |
+| LayerZero endpoint delegate: libraries, DVNs, skip/clear/nilify/burn | Owner account | Timelock |
+| Token governance admin: upgrade governors | Owner account | Timelock |
+| Timelock proposer, canceller and executor | — | Multisig |
+| Timelock admin | — | The timelock itself |
+
+Addresses are in [scripts/src/config.ts](scripts/src/config.ts).
+
+## Contract
+
+`SolvTimelockController` ([src/timelock_controller.cairo](src/timelock_controller.cairo)) is OpenZeppelin Cairo 4.0.1's `TimelockControllerComponent` with AccessControl and SRC5. It adds no custom logic and isn't upgradeable.
+
+- **Constructor:** `(min_delay, proposers, executors, admin)`.
+- **Deployed with:** `min_delay = 259200` (72h); the multisig as proposer and executor; `admin = 0`, so the timelock administers itself.
+- **Address:** deployed through the UDC with salt `SOLV_TIMELOCK` and no deployer in the address. So the address follows from the class hash and the constructor arguments, and `migration` and `verify` recompute it instead of trusting it.
+- **Class hash:** `0x072cadf4388cde1302e61cee493ec0a46986d5847d995fbfbc5261ba405a6939`
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src` | The contract |
+| `tests` | Unit tests, plus mainnet-fork tests against Solv's deployed adapter, token and endpoint |
+| `scripts/src` | TypeScript tooling (see Scripts) |
+| `scripts/ops` | `readiness.json` for the handover, and example operation specs |
+| `scripts/check-layerzero-class.sh` | Checks that the deployed adapter is unmodified LayerZero code |
+
+## Scripts
+
+Run these from `scripts/` with Node 22 or later, after `npm ci`.
+
+- **Environment:**
+  - `NETWORK`: `mainnet` (the default) or `sepolia`;
+  - `STARKNET_RPC_URL`: optional. Every script stops if the RPC serves a different chain than `NETWORK`;
+  - `SOLV_MULTISIG` and `SOLV_TIMELOCK`.
+- **Keys are read from the environment only.** Outputs go to `scripts/out/`, which is gitignored.
+
+| Command | What it does |
+|---|---|
+| `npm run deploy` | Declares the timelock if needed and deploys it with the multisig's roles, after checking the class hash and that the multisig is a deployed contract.<br>• Simulates unless you pass `--send`.<br>• Needs `DEPLOYER_ADDRESS` and `DEPLOYER_PRIVATE_KEY`.<br>• `--min-delay` works on Sepolia only. |
+| `npm run verify -- --expect before\|after` | Read-only check of the adapter, endpoint, token and timelock seats.<br>• After the handover it also checks the timelock's class, delay and address, that nobody but the timelock holds the adapter manager roles or the token upgrade governor role, and that execution isn't open to anyone.<br>• `after` requires `SOLV_TIMELOCK` and `SOLV_MULTISIG`. |
+| `npm run migration` | Pre-flight checks, then builds the 7-call handover into `migration.json` (for a wallet) and `migration.toml` (for `sncast multicall run`). It refuses to continue unless:<br>• the timelock has the reviewed class and a 72h delay;<br>• its address is the one deployed for this multisig and delay;<br>• the multisig still holds its roles and is a deployed contract;<br>• the readiness op is pending.<br>`--simulate` runs the handover as the current owner against live state. `--dry-run` skips the checks and accepts placeholders. `--send` (Sepolia only) signs with `OWNER_PRIVATE_KEY`. |
+| `npm run op -- <spec.json>` | Builds the `schedule`, `execute` and `cancel` calls for an operation spec, using the delay read from the chain, and checks the operation id against the timelock's `hash_operation_batch`. |
+| `npm run typecheck` | Runs `tsc`. |
+| `npm run sepolia-mirror` | Sepolia: deploys a copy of Solv's adapter and token (same classes), owned by the deployer. Bump `MIRROR_RUN` for a fresh copy, then put the printed addresses in `config.ts`. |
+| `./check-layerzero-class.sh` | Builds LayerZero's `oft_mint_burn` at `e9c982b` with Scarb 2.14.0, and compares it with the class of Solv's adapter, read from mainnet. |
+
+**Operation spec:** `calls[]` of `{ to, entrypoint, args }`, where `to` is `adapter`, `token`, `endpoint`, `timelock` or an address. Use `args` with named arguments (enums as `{ "$enum": "Variant" }`) or raw `calldata`. `salt`, `predecessor` and `delay` are optional. See [scripts/ops/examples](scripts/ops/examples).
+
+## Handover
+
+Run these from `scripts/` with `SOLV_MULTISIG` set, and `SOLV_TIMELOCK` once the timelock is deployed.
+
+1. Build and install:
+   ```bash
+   scarb build
+   ```
+   ```bash
+   npm ci
+   ```
+2. Deploy the timelock. Run it without `--send` first to simulate:
+   ```bash
+   npm run deploy -- --send
+   ```
+3. **Prove the multisig works:** it schedules [ops/readiness.json](scripts/ops/readiness.json), a harmless call. Build the call with:
+   ```bash
+   npm run op -- ops/readiness.json
+   ```
+4. Run the pre-flight checks and dry-run the handover against live state:
+   ```bash
+   npm run migration -- --simulate
+   ```
+5. The current owner signs the one multicall, `migration.json` in their wallet or `migration.toml` with sncast. It's all-or-nothing:
+   - adapter: `grant_role(DEFAULT_ADMIN, timelock)`, `grant_role(PAUSE_MANAGER, multisig)`, `set_delegate(timelock)`, `transfer_ownership(timelock)`, `renounce_role(DEFAULT_ADMIN, owner)`;
+   - token: `register_governance_admin(timelock)`, `remove_governance_admin(owner)`.
+6. Check the result:
+   ```bash
+   npm run verify -- --expect after
+   ```
+7. The multisig cancels the readiness op.
+
+**After the handover:**
+- **Making a change:** `npm run op`, then the multisig submits `schedule`. At least 72h later it submits `execute`, or `cancel` to drop the change.
+- **Emergency:** the multisig calls `pause()` on the adapter directly.
+
+## Build and test
+
+The toolchain is pinned in [.tool-versions](.tool-versions): Scarb 2.21.0 and Starknet Foundry 0.64.1. The fork tests read mainnet through `https://starknet-rpc.publicnode.com`, which must serve block 17075000.
+
+```bash
+scarb test
+```
+
+| Module | Covers |
+|---|---|
+| `test_timelock_controller` (6) | The 72h delay, roles and self-admin. The delay and roles change only through the timelock. |
+| `test_mainnet_fork` (15) | Against the live contracts, forked at block 17075000:<br>• the handover moves every seat;<br>• the old owner is refused everywhere;<br>• the 72h boundary holds;<br>• cancel works, and outsiders are refused;<br>• endpoint config, token governance and upgrades go only through the timelock;<br>• pause works, and minting works after unpause;<br>• ownership can be handed back. |
+| `test_script_payloads` (3) | Replays felts from `npm run migration -- --dry-run` and `npm run op -- --dry-run`, copied into the test, on the fork. Regenerate them after changing a script. |
+
+LayerZero's packages pin OpenZeppelin 2.0.0, which can't share a build with 4.0.1. So the tests call the deployed classes through the interfaces in [layerzero.cairo](tests/layerzero.cairo).
+
+## Constraints
+
+- **Adapter ownership transfer is one-step.** So `migration` won't produce anything to sign until its pre-flight checks pass.
+- **Only the timelock may hold** the adapter's rate-limiter, fee and upgrade manager roles, and the token's upgrade governor role. The token's upgrade delay is 0, so any other holder would bypass the 72h.
+- **The token rejects `renounce(GOVERNANCE_ADMIN)`,** so the handover uses `remove_governance_admin(owner)`.
+- **Pause is the only instant action,** and the same role unpauses.
+- **LayerZero tooling that sends transactions directly** (wiring, DVN config) must instead schedule them through the timelock, using `calldata` in an operation spec.

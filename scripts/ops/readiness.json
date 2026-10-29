@@ -1,0 +1,5 @@
+{
+  "description": "Readiness check before the handover: the multisig schedules this harmless call, migration checks it is pending, and the multisig cancels it afterwards",
+  "salt": "0x534f4c565f52454144494e455353",
+  "calls": [{ "to": "timelock", "entrypoint": "get_min_delay", "args": {} }]
+}

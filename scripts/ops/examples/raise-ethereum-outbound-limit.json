@@ -1,0 +1,13 @@
+{
+  "description": "Raise the Starknet -> Ethereum outbound limit to 10 SolvBTC per 24h",
+  "calls": [
+    {
+      "to": "adapter",
+      "entrypoint": "set_rate_limits",
+      "args": {
+        "rate_limits": [{ "dst_eid": 30101, "limit": "10000000000000000000", "window": 86400 }],
+        "direction": { "$enum": "Outbound" }
+      }
+    }
+  ]
+}

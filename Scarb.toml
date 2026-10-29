@@ -1,0 +1,39 @@
+[package]
+name = "solv_timelock"
+version = "0.1.0"
+edition = "2024_07"
+description = "OpenZeppelin TimelockController for SolvBTC's LayerZero OFT on Starknet"
+
+[dependencies]
+starknet = "2.21.0"
+openzeppelin_access = "4.0.1"
+openzeppelin_governance = "4.0.1"
+openzeppelin_interfaces = "2.2.0"
+openzeppelin_introspection = "4.0.1"
+openzeppelin_utils = "2.2.0"
+
+[dev-dependencies]
+snforge_std = "0.64.1"
+assert_macros = "2.21.0"
+
+[lib]
+
+[[target.starknet-contract]]
+sierra = true
+# CASM is needed to declare the class from scripts/src/deploy.ts.
+casm = true
+
+[scripts]
+test = "snforge test"
+
+[tool.fmt]
+sort-module-level-items = true
+
+[tool.scarb]
+allow-prebuilt-plugins = ["snforge_std"]
+
+# Mainnet state just before the migration, pinned so the fork tests are reproducible.
+[[tool.snforge.fork]]
+name = "MAINNET"
+url = "https://starknet-rpc.publicnode.com"
+block_id.number = "17075000"

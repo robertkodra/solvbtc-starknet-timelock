@@ -1,0 +1,25 @@
+{
+  "name": "solv-starknet-timelock-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Payload builders and checks for moving SolvBTC's Starknet OFT under a timelock",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "deploy": "tsx src/deploy.ts",
+    "verify": "tsx src/verify.ts",
+    "migration": "tsx src/migration.ts",
+    "op": "tsx src/op.ts",
+    "typecheck": "tsc --noEmit",
+    "sepolia-mirror": "tsx src/sepolia-mirror.ts"
+  },
+  "dependencies": {
+    "starknet": "10.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

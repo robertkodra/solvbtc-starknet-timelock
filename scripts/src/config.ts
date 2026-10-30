@@ -2,8 +2,8 @@
 import { selector, shortString } from "starknet";
 
 const DEFAULT_RPC = {
-  mainnet: "https://starknet-rpc.publicnode.com",
-  sepolia: "https://starknet-sepolia-rpc.publicnode.com",
+  mainnet: "https://mainnet.nodes.starknet.org/rpc/v0_10",
+  sepolia: "https://sepolia.nodes.starknet.org/rpc/v0_10",
 } as const;
 export const NETWORK = (process.env.NETWORK ?? "mainnet") as keyof typeof DEFAULT_RPC;
 if (!Object.hasOwn(DEFAULT_RPC, NETWORK)) throw new Error(`NETWORK must be mainnet or sepolia, got ${NETWORK}`);

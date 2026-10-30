@@ -8,7 +8,7 @@ set -euo pipefail
 LZ_REPO="https://github.com/LayerZero-Labs/monorepo-external.git"
 LZ_COMMIT="e9c982bdf0ec6ff488b330f6d077e9297e7b6406"
 ADAPTER="0x07a80371335839639f32a8faddf52f4cfc35bd06f77cf0c4d054dd349f5ccee9"
-RPC_URL="${STARKNET_RPC_URL:-https://starknet-rpc.publicnode.com}"
+RPC_URL="${STARKNET_RPC_URL:-https://mainnet.nodes.starknet.org/rpc/v0_10}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/vendor/lz-monorepo-external"

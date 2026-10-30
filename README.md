@@ -43,7 +43,7 @@ Run these from `scripts/` with Node 22 or later, after `npm ci`.
 
 - **Environment:**
   - `NETWORK`: `mainnet` (the default) or `sepolia`;
-  - `STARKNET_RPC_URL`: optional. Every script stops if the RPC serves a different chain than `NETWORK`;
+  - `STARKNET_RPC_URL`: optional, defaulting to `https://{mainnet,sepolia}.nodes.starknet.org/rpc/v0_10`. Every script stops if the RPC serves a different chain than `NETWORK`;
   - `SOLV_MULTISIG` and `SOLV_TIMELOCK`.
 - **Keys are read from the environment only.** Outputs go to `scripts/out/`, which is gitignored.
 
@@ -97,7 +97,7 @@ Run these from `scripts/` with `SOLV_MULTISIG` set, and `SOLV_TIMELOCK` once the
 
 ## Build and test
 
-The toolchain is pinned in [.tool-versions](.tool-versions): Scarb 2.21.0 and Starknet Foundry 0.64.1. The fork tests read mainnet through `https://starknet-rpc.publicnode.com`, which must serve block 17075000.
+The toolchain is pinned in [.tool-versions](.tool-versions): Scarb 2.21.0 and Starknet Foundry 0.64.1. The fork tests read mainnet through `https://mainnet.nodes.starknet.org/rpc/v0_10`, which must serve block 17075000. `scarb test` runs them on one thread to stay under that RPC's rate limit.
 
 ```bash
 scarb test

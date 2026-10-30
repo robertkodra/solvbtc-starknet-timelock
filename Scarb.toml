@@ -24,7 +24,8 @@ sierra = true
 casm = true
 
 [scripts]
-test = "snforge test"
+# One thread keeps the fork tests under the RPC's rate limit; snforge doesn't retry a refused request.
+test = "snforge test --max-threads 1"
 
 [tool.fmt]
 sort-module-level-items = true
@@ -35,5 +36,5 @@ allow-prebuilt-plugins = ["snforge_std"]
 # Mainnet state just before the migration, pinned so the fork tests are reproducible.
 [[tool.snforge.fork]]
 name = "MAINNET"
-url = "https://starknet-rpc.publicnode.com"
+url = "https://mainnet.nodes.starknet.org/rpc/v0_10"
 block_id.number = "17075000"

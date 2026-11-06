@@ -1,0 +1,74 @@
+:root {
+  --bg: #f7f7f5;
+  --panel: #ffffff;
+  --text: #17171c;
+  --muted: #5f5f6b;
+  --line: #dcdce2;
+  --accent: #1f6feb;
+  --warn-bg: #fff4d6;
+  --warn: #7a5200;
+  --bad-bg: #ffe3e3;
+  --bad: #9b1c1c;
+  --ok-bg: #e2f6e8;
+  --ok: #17663a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111116;
+    --panel: #1a1a21;
+    --text: #ececf1;
+    --muted: #a0a0ad;
+    --line: #2e2e38;
+    --accent: #4c8dff;
+    --warn-bg: #3a2e0c;
+    --warn: #f3c969;
+    --bad-bg: #3d1515;
+    --bad: #ff9c9c;
+    --ok-bg: #12301f;
+    --ok: #7fdca3;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 980px;
+  padding: 24px 16px 64px;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+h1 { font-size: 24px; margin: 0 0 8px; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+section {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 16px;
+}
+code, .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+button[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 10px 18px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.banner { padding: 8px 12px; border-radius: 6px; background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.banner.mainnet { background: var(--bad-bg); color: var(--bad); }
+.note { padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
+.note.warn { background: var(--warn-bg); color: var(--warn); }
+.note.bad { background: var(--bad-bg); color: var(--bad); }
+.note.ok { background: var(--ok-bg); color: var(--ok); }
+.call { border-top: 1px solid var(--line); padding: 10px 0; }
+.call:first-child { border-top: none; }
+.call h3 { font-size: 15px; margin: 0 0 4px; }
+ol.felts { margin: 4px 0 0; padding-left: 28px; }
+pre { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

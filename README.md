@@ -34,6 +34,7 @@ Addresses are in [scripts/src/config.ts](scripts/src/config.ts).
 | `src` | The contract |
 | `tests` | Unit tests, plus mainnet-fork tests against Solv's deployed adapter, token and endpoint |
 | `scripts/src` | TypeScript tooling (see Scripts) |
+| `scripts/sign` | The signing page served by `npm run sign` |
 | `scripts/ops` | `readiness.json` for the handover, and example operation specs |
 | `scripts/check-layerzero-class.sh` | Checks that the deployed adapter is unmodified LayerZero code |
 
@@ -44,7 +45,8 @@ Run these from `scripts/` with Node 22 or later, after `npm ci`.
 - **Environment:**
   - `NETWORK`: `mainnet` (the default) or `sepolia`;
   - `STARKNET_RPC_URL`: optional, defaulting to `https://{mainnet,sepolia}.nodes.starknet.org/rpc/v0_10`. Every script stops if the RPC serves a different chain than `NETWORK`;
-  - `SOLV_MULTISIG` and `SOLV_TIMELOCK`.
+  - `SOLV_MULTISIG` and `SOLV_TIMELOCK`;
+  - Sepolia only: `MIRROR_ADAPTER`, `MIRROR_TOKEN` and `MIRROR_OWNER`, printed by `sepolia-mirror`, select a mirror.
 - **Keys are read from the environment only.** Outputs go to `scripts/out/`, which is gitignored.
 
 | Command | What it does |
@@ -53,8 +55,9 @@ Run these from `scripts/` with Node 22 or later, after `npm ci`.
 | `npm run verify -- --expect before\|after` | Read-only check of the adapter, endpoint, token and timelock seats.<br>• After the handover it also checks the timelock's class, delay and address, that nobody but the timelock holds the adapter manager roles or the token upgrade governor role, and that execution isn't open to anyone.<br>• `after` requires `SOLV_TIMELOCK` and `SOLV_MULTISIG`. |
 | `npm run migration` | Pre-flight checks, then builds the 7-call handover into `migration.json` (for a wallet) and `migration.toml` (for `sncast multicall run`). It refuses to continue unless:<br>• the timelock has the reviewed class and a 72h delay;<br>• its address is the one deployed for this multisig and delay;<br>• the multisig still holds its roles and is a deployed contract;<br>• the readiness op is pending.<br>`--simulate` runs the handover as the current owner against live state. `--dry-run` skips the checks and accepts placeholders. `--send` (Sepolia only) signs with `OWNER_PRIVATE_KEY`. |
 | `npm run op -- <spec.json>` | Builds the `schedule`, `execute` and `cancel` calls for an operation spec, using the delay read from the chain, and checks the operation id against the timelock's `hash_operation_batch`. |
+| `npm run sign` | Serves a signing page on `localhost:5174`. It shows the calls in a `scripts/out/` file (`migration.json`, or an op's `schedule`, `execute` and `cancel`) and asks a browser wallet to sign them. It refuses to send if the wallet is on another network, and never handles a key. |
 | `npm run typecheck` | Runs `tsc`. |
-| `npm run sepolia-mirror` | Sepolia: deploys a copy of Solv's adapter and token (same classes), owned by the deployer. Bump `MIRROR_RUN` for a fresh copy, then put the printed addresses in `config.ts`. |
+| `npm run sepolia-mirror` | Sepolia: a copy of Solv's adapter and token (same classes) with mainnet's rate limits, every seat held by one account, as on mainnet.<br>• Needs a new `MIRROR_RUN` per rehearsal; prints the plan unless you pass `--send`.<br>• The deployer holds the seats, or `MIRROR_OWNER` if set, so a rehearsal partner signs the handover from their own wallet.<br>• Prints the `MIRROR_*` line to export. |
 | `./check-layerzero-class.sh` | Builds LayerZero's `oft_mint_burn` at `e9c982b` with Scarb 2.14.0, and compares it with the class of Solv's adapter, read from mainnet. |
 
 **Operation spec:** `calls[]` of `{ to, entrypoint, args }`, where `to` is `adapter`, `token`, `endpoint`, `timelock` or an address. Use `args` with named arguments (enums as `{ "$enum": "Variant" }`) or raw `calldata`. `salt`, `predecessor` and `delay` are optional. See [scripts/ops/examples](scripts/ops/examples).
@@ -82,7 +85,7 @@ Run these from `scripts/` with `SOLV_MULTISIG` set, and `SOLV_TIMELOCK` once the
    ```bash
    npm run migration -- --simulate
    ```
-5. The current owner signs the one multicall, `migration.json` in their wallet or `migration.toml` with sncast. It's all-or-nothing:
+5. The current owner signs the one multicall: `migration.json` in their wallet through `npm run sign`, or `migration.toml` with sncast. It's all-or-nothing:
    - adapter: `grant_role(DEFAULT_ADMIN, timelock)`, `grant_role(PAUSE_MANAGER, multisig)`, `set_delegate(timelock)`, `transfer_ownership(timelock)`, `renounce_role(DEFAULT_ADMIN, owner)`;
    - token: `register_governance_admin(timelock)`, `remove_governance_admin(owner)`.
 6. Check the result:
@@ -92,7 +95,7 @@ Run these from `scripts/` with `SOLV_MULTISIG` set, and `SOLV_TIMELOCK` once the
 7. The multisig cancels the readiness op.
 
 **After the handover:**
-- **Making a change:** `npm run op`, then the multisig submits `schedule`. At least 72h later it submits `execute`, or `cancel` to drop the change.
+- **Making a change:** `npm run op`, then the multisig submits `schedule`, for example through `npm run sign`. At least 72h later it submits `execute`, or `cancel` to drop the change.
 - **Emergency:** the multisig calls `pause()` on the adapter directly.
 
 ## Build and test

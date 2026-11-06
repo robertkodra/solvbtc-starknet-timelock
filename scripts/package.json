@@ -12,7 +12,8 @@
     "migration": "tsx src/migration.ts",
     "op": "tsx src/op.ts",
     "typecheck": "tsc --noEmit",
-    "sepolia-mirror": "tsx src/sepolia-mirror.ts"
+    "sepolia-mirror": "tsx src/sepolia-mirror.ts",
+    "sign": "tsx src/sign-server.ts"
   },
   "dependencies": {
     "starknet": "10.8.0"

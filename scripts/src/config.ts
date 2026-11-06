@@ -23,8 +23,7 @@ const DEPLOYMENTS: Record<typeof NETWORK, Deployment> = {
   },
   // Rehearsal mirror (run 2) built by src/sepolia-mirror.ts: same adapter and token classes as mainnet,
   // LayerZero's Sepolia endpoint, and the rehearsal deployer in the owner's seats. Run 2 has
-  // already been handed to its timelock: before the next rehearsal, bump MIRROR_RUN in
-  // sepolia-mirror.ts, run it, and replace these addresses with the ones it prints.
+  // already been handed to its timelock; later runs are selected with the MIRROR_* variables below.
   sepolia: {
     adapter: "0x07d93629aaf18068028f0e2cad763508038f88d66a224e9cf336e8fc63dae501",
     token: "0x0238cb736e1865d64031c91da4bc6c6c2ee74bf88a9b5696e9cfccfac6eeafe4",
@@ -32,12 +31,25 @@ const DEPLOYMENTS: Record<typeof NETWORK, Deployment> = {
     currentOwner: "0x02ef3ad7ee6bbb831baf3d063dcc5b3a9850d8a0a16e6a05b8fdf8051a535387",
   },
 };
+
+// Sepolia only: MIRROR_ADAPTER, MIRROR_TOKEN and MIRROR_OWNER, printed by sepolia-mirror, point
+// every script at a fresh mirror. Mainnet addresses can't be overridden.
+const mirror: Partial<Deployment> =
+  NETWORK === "sepolia"
+    ? Object.fromEntries(
+        Object.entries({
+          adapter: process.env.MIRROR_ADAPTER,
+          token: process.env.MIRROR_TOKEN,
+          currentOwner: process.env.MIRROR_OWNER,
+        }).filter(([, value]) => value),
+      )
+    : {};
 export const {
   adapter: ADAPTER,
   token: TOKEN,
   endpoint: ENDPOINT,
   currentOwner: CURRENT_OWNER,
-} = DEPLOYMENTS[NETWORK];
+} = { ...DEPLOYMENTS[NETWORK], ...mirror };
 
 /** 72 hours, the same as Solv's Ethereum TimelockController. */
 export const MIN_DELAY = 72 * 60 * 60;

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timelock signer</title>
+<link rel="stylesheet" href="/sign.css">
+</head>
+<body>
+<header>
+  <h1>Timelock signer</h1>
+  <p id="network" class="banner">Loading…</p>
+  <p class="muted">Shows exactly what you're about to sign. Your wallet does the signing; this page never sees a key.</p>
+</header>
+
+<section>
+  <h2>1. Wallet</h2>
+  <div id="wallets" class="row"></div>
+  <p id="account" class="muted">Not connected.</p>
+</section>
+
+<section>
+  <h2>2. File</h2>
+  <p class="muted">From <code>scripts/out/</code>: <code>migration.json</code> for the handover, <code>op-*.json</code> for an operation.</p>
+  <div id="files" class="row"></div>
+  <label class="muted">Or open a file: <input id="picker" type="file" accept=".json,application/json"></label>
+</section>
+
+<section id="review" hidden>
+  <h2>3. Review</h2>
+  <div id="summary"></div>
+  <div id="actions" class="row"></div>
+  <div id="calls"></div>
+  <div id="inner"></div>
+</section>
+
+<section id="sendBox" hidden>
+  <h2>4. Sign</h2>
+  <div id="checks"></div>
+  <button id="send" class="primary">Sign with wallet</button>
+  <div id="result"></div>
+</section>
+
+<script src="/sign.js"></script>
+</body>
+</html>

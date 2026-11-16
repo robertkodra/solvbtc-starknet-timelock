@@ -4,6 +4,8 @@ This puts every admin seat of Solv's SolvBTC LayerZero OFT on Starknet behind a 
 
 **Status:** not deployed and not audited. `SOLV_MULTISIG` must be set to Solv's multisig before deploying.
 
+**Sepolia rehearsal:** step by step in [REHEARSAL.md](REHEARSAL.md).
+
 ## Seats
 
 | Seat | Before | After |

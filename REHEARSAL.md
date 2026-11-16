@@ -34,14 +34,25 @@ Use two terminals in `scripts/`: **T1** for every script, **T2** only for the si
 
 To sign on the page: connect the wallet, click the file, pick the action, check that box 4 says `Network and signer match.`, click **Sign with wallet**, confirm, approve in the wallet. For the multisig, signers confirm up to the threshold, then one clicks the wallet's own **Execute** to send it. That button sends whatever action you signed (`schedule`, `execute` or `cancel`). It is not the timelock's `execute` action.
 
-**1. Install and build.** Gets the code and builds the timelock contract locally, so the deploy can prove it is the reviewed build. Run from the parent folder.
+**1. Install and build.** Gets the code, installs the toolchain, and builds the timelock contract locally, so the deploy can prove it is the reviewed build. Run from the folder you want the repo in.
 ```bash
-# T1
+# T1: get the code
 git clone https://github.com/robertkodra/solvbtc-starknet-timelock.git && cd solvbtc-starknet-timelock && git checkout rehearsal
-scarb --version && node --version
+
+# T1: install Scarb and Starknet Foundry at the versions pinned in .tool-versions (skip if you have them).
+# Needs asdf (https://asdf-vm.com; on macOS: brew install asdf)
+asdf plugin add scarb
+asdf plugin add starknet-foundry
+asdf install
+
+# T1: install Node 22 or later (skip if you have it). With nvm (https://github.com/nvm-sh/nvm):
+nvm install 22
+
+# T1: check the versions, then build
+scarb --version && sncast --version && node --version
 scarb build && cd scripts && npm ci
 ```
-Pass: `scarb 2.21.0`, Node `v22` or later, and the last line exits 0.
+Pass: `scarb 2.21.0`, `sncast 0.64.1`, Node `v22` or later, and the last line exits 0.
 
 **2. Deploy the test copy and set the environment.** Creates a Sepolia stand-in for SolvBTC's adapter and token (same classes, mainnet's rate limits) with every admin seat held by your owner account, as on mainnet today, then points the scripts at it. Rehearsal only: on mainnet the real contracts exist, so the deploy is skipped.
 

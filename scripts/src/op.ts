@@ -2,7 +2,7 @@
 // submits to the timelock.
 //
 //   SOLV_TIMELOCK=0x... npm run op -- ops/examples/raise-ethereum-outbound-limit.json
-//   npm run op -- ops/examples/raise-ethereum-outbound-limit.json --dry-run   (no timelock yet)
+//   npm run op -- ops/examples/raise-ethereum-outbound-limit.json --dry-run   (no timelock yet; a spec that targets `timelock` still needs SOLV_TIMELOCK)
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";

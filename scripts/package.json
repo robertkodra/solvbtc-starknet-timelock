@@ -11,6 +11,7 @@
     "verify": "tsx src/verify.ts",
     "migration": "tsx src/migration.ts",
     "op": "tsx src/op.ts",
+    "pause-calls": "tsx src/pause-calls.ts",
     "typecheck": "tsc --noEmit",
     "sepolia-mirror": "tsx src/sepolia-mirror.ts",
     "sign": "tsx src/sign-server.ts"

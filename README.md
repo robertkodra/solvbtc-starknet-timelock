@@ -55,6 +55,7 @@ Run these from `scripts/` with Node 22 or later, after `npm ci`.
 | `npm run verify -- --expect before\|after` | Read-only check of the adapter, endpoint, token and timelock seats.<br>• After the handover it also checks the timelock's class, delay (72h, mainnet only) and address, that nobody but the timelock holds the adapter manager roles or the token upgrade governor role, and that execution isn't open to anyone.<br>• `after` requires `SOLV_TIMELOCK` and `SOLV_MULTISIG`. |
 | `npm run migration` | Pre-flight checks, then builds the 7-call handover into `migration.json` (for a wallet) and `migration.toml` (for `sncast multicall run`). It refuses to continue unless:<br>• the timelock has the reviewed class and, on mainnet, a 72h delay (Sepolia accepts any delay);<br>• its address is the one deployed for this multisig and delay;<br>• the multisig still holds its roles and is a deployed contract;<br>• the readiness op is pending.<br>`--simulate` runs the handover as the current owner against live state. `--dry-run` skips the checks and accepts placeholders. `--send` (Sepolia only) signs with `OWNER_PRIVATE_KEY`. |
 | `npm run op -- <spec.json>` | Builds the `schedule`, `execute` and `cancel` calls for an operation spec, using the delay read from the chain, and checks the operation id against the timelock's `hash_operation_batch`. |
+| `npm run pause-calls` | Writes the multisig's `pause` and `unpause` calls on the adapter to `pause.json` and `unpause.json`, and prints whether the adapter is paused and the multisig holds `PAUSE_MANAGER_ROLE`. |
 | `npm run sign` | Serves a signing page on `localhost:5174`. It shows the calls in a `scripts/out/` file (`migration.json`, or an op's `schedule`, `execute` and `cancel`) and asks a browser wallet to sign them. It refuses to send if the wallet is on another network, and never handles a key. |
 | `npm run typecheck` | Runs `tsc`. |
 | `npm run sepolia-mirror` | Sepolia: a copy of Solv's adapter and token (same classes) with mainnet's rate limits, every seat held by one account, as on mainnet.<br>• Needs a new `MIRROR_RUN` per rehearsal; prints the plan unless you pass `--send`.<br>• The deployer holds the seats, or `MIRROR_OWNER` if set, so a rehearsal partner signs the handover from their own wallet.<br>• Prints the `MIRROR_*` line to export. |
@@ -96,7 +97,7 @@ Run these from `scripts/` with `SOLV_MULTISIG` set, and `SOLV_TIMELOCK` once the
 
 **After the handover:**
 - **Making a change:** `npm run op`, then the multisig submits `schedule`, for example through `npm run sign`. At least 72h later it submits `execute`, or `cancel` to drop the change.
-- **Emergency:** the multisig calls `pause()` on the adapter directly.
+- **Emergency:** the multisig pauses the adapter directly, without the timelock: `npm run pause-calls`, then it signs `pause.json`, for example through `npm run sign`. `unpause.json` undoes it.
 
 ## Build and test
 

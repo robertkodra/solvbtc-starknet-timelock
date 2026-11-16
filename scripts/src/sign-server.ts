@@ -1,6 +1,7 @@
 // Serves the signing page on localhost. It shows the calls in a scripts/out/*.json file (the
-// handover multicall, or an operation's schedule / execute / cancel) and asks a browser wallet
-// to sign them. No key ever reaches the page or this process: the wallet signs.
+// handover multicall, an operation's schedule / execute / cancel, or the multisig's pause or
+// unpause) and asks a browser wallet to sign them. No key ever reaches the page or this
+// process: the wallet signs.
 //
 //   NETWORK=sepolia SOLV_MULTISIG=0x... SOLV_TIMELOCK=0x... npm run sign   → http://localhost:5174
 //

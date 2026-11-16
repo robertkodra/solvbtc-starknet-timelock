@@ -2,19 +2,19 @@
 
 **Private.** It describes how SolvBTC's Starknet admin seats move, before that is public.
 
-This is a dry run of the mainnet handover on Starknet Sepolia, against a test copy ("mirror") of SolvBTC's adapter and token, with a 600s delay instead of 72h. You deploy the timelock, move every seat to it, then use it: schedule, execute, cancel, pause. Wallet: **Ready** (formerly Argent X), the tested wallet, for both the multisig and the owner account.
+This is a dry run of the mainnet handover on Starknet Sepolia, against a test copy ("mirror") of SolvBTC's adapter and token, with a 600s delay instead of 72h. You deploy the test copy and the timelock, move every seat to the timelock, then use it: schedule, execute, cancel, pause. Wallet: **Ready** (formerly Argent X), the tested wallet, for both the multisig and the owner account.
 
 Repo `robertkodra/solvbtc-starknet-timelock`, branch `rehearsal`, commit `7a12141` or later. Commands run from `scripts/` unless stated.
 
 ## Before the call
 
-Send us before the call:
+Have ready on Starknet Sepolia:
 
 | Item | Requirement |
 |---|---|
 | Sepolia multisig | Ready multisig, same threshold as planned for mainnet, deployed on-chain, enough signers on the call |
 | Sepolia owner account | Ready account, deployed on-chain, not the multisig. Plays today's mainnet owner |
-| Deployer account | Any deployed Sepolia account whose private key you can put in an env var. Gets no rights; the key stays on your machine |
+| Deployer account | Any deployed Sepolia account whose private key you can put in an env var. Deploys the test copy and the timelock. Gets no rights on the timelock; the key stays on your machine |
 | Sepolia STRK | On the owner, the multisig (about 7 transactions) and the deployer |
 
 Toolchain:
@@ -26,7 +26,7 @@ Toolchain:
 | Node | 22 or later |
 | Browser | Ready extension holding the owner account and the multisig |
 
-**Who does what.** We deploy the mirror, hand its seats to your owner account, and send you an `export NETWORK=sepolia MIRROR_ADAPTER=… MIRROR_TOKEN=… MIRROR_OWNER=…` line. You run every step below; we watch on the call.
+**Who does what.** You run every step below; we are on the call.
 
 ## Steps
 
@@ -42,9 +42,20 @@ scarb build && cd scripts && npm ci
 ```
 Pass: `scarb 2.21.0`, Node `v22` or later, and the last line exits 0.
 
-**2. Set the environment** (T1 and T2)
+**2. Deploy the test copy and set the environment.** The deploy is rehearsal only: on mainnet the real adapter and token already exist, so it is skipped. The copy uses the same adapter and token classes as mainnet and mainnet's rate limits, with every seat held by your owner account.
+
+T1 (the key isn't echoed). `MIRROR_RUN` is any number this deployer hasn't used yet; the plan says `(already deployed)` if it has.
 ```bash
-export NETWORK=sepolia MIRROR_ADAPTER=<…> MIRROR_TOKEN=<…> MIRROR_OWNER=<SOLV_SEPOLIA_OWNER>   # the line we sent
+export NETWORK=sepolia MIRROR_RUN=1 MIRROR_OWNER=<SOLV_SEPOLIA_OWNER>
+export DEPLOYER_ADDRESS=<SOLV_DEPLOYER_ADDRESS>
+read -rs DEPLOYER_PRIVATE_KEY && export DEPLOYER_PRIVATE_KEY
+npm run sepolia-mirror
+npm run sepolia-mirror -- --send
+```
+Pass: the plan's `seats` line ends `then handed to <SOLV_SEPOLIA_OWNER>`. The send prints `Deploy tx`, `Limits tx`, `Seats tx`, then a line starting `export NETWORK=sepolia MIRROR_ADAPTER=`. (No `Seats tx` if the owner is also the deployer.)
+
+T1 and T2: paste that printed line, then:
+```bash
 export SOLV_MULTISIG=<SOLV_SEPOLIA_MULTISIG>
 export SEPOLIA_RPC=https://sepolia.nodes.starknet.org/rpc/v0_10   # for sncast
 ```
@@ -55,10 +66,8 @@ npm run verify -- --expect before
 ```
 Pass: `15/15 checks passed`; `adapter owner` and `endpoint delegate` show your owner account.
 
-**4. Simulate the timelock deploy** (T1 only; the key isn't echoed)
+**4. Simulate the timelock deploy** (T1, where the deployer variables from step 2 are still set)
 ```bash
-export DEPLOYER_ADDRESS=<SOLV_DEPLOYER_ADDRESS>
-read -rs DEPLOYER_PRIVATE_KEY && export DEPLOYER_PRIVATE_KEY
 npm run deploy -- --min-delay 600
 ```
 Pass: `(matches reviewed build)`, `600s (10m)`, a `Simulated … deploy  ok` line, then `Simulation only`. Note the `Timelock address`.
@@ -166,7 +175,8 @@ Wallet notes:
 | Message | Fix |
 |---|---|
 | `npm error enoent Could not read package.json` / `ENOENT … contract_class.json` | Run scripts from `scripts/`; run `scarb build` at the repo root |
-| `NETWORK=sepolia needs the mirror's addresses; missing …` | Export the line we sent in this terminal (step 2) |
+| `NETWORK=sepolia needs the mirror's addresses; missing …` | Paste the `export` line `sepolia-mirror` printed in this terminal (step 2) |
+| `MIRROR_OWNER … is not a deployed account on Sepolia.` | Deploy the owner account from Ready first (usually its first transaction) |
 | `No contract deployed at SOLV_MULTISIG …` | Deploy the multisig from Ready (usually its first transaction), or fix the address |
 | `readiness op … is not pending: the multisig must schedule ops/readiness.json first` | Do step 7 and collect all confirmations. If `op` says `status done`, tell us |
 | No `Connect Ready` button, or `No Starknet wallet found in this browser.` | Unlock Ready, reload |
@@ -181,6 +191,7 @@ Wallet notes:
 |---|---|---|
 | Delay | 600s via `--min-delay` | 72h; `--min-delay` is refused |
 | Delay check | `migration` and `verify` accept any delay | Both require exactly 259200s |
+| Test copy | Deployed in step 2 | Not needed: the real adapter and token exist |
 | Adapter, token, owner | From `MIRROR_*` | Fixed in `config.ts`; `MIRROR_*` ignored |
 | Timelock class | Already declared | `deploy` declares it first |
 | Handover | Page | Page (`migration.json`) or `sncast multicall run` (`migration.toml`); `migration --send` is disabled |
@@ -195,7 +206,7 @@ Wallet notes:
 | Delay | `npm run deploy -- --min-delay <seconds>` in steps 4 and 5 (Sepolia only). Keep it long enough for steps 13–14 |
 | Multisig | Export the new `SOLV_MULTISIG` in T1 and T2 before step 3, restart the page. It must be deployed and not the owner |
 | Timelock address | Follows from the class, the delay and the multisig only. A new delay or multisig gives a new address; the same pair gives the same one |
-| Repeat a rehearsal | We deploy a new mirror and send a new export line. With the same multisig and delay, `deploy` prints `Already deployed with this configuration.` and reuses the timelock, which works only if its readiness op was cancelled, not executed. For a fresh timelock, change the delay (e.g. `--min-delay 601`) |
+| Repeat a rehearsal | Run step 2 again with a new `MIRROR_RUN`, and export the new line. With the same multisig and delay, `deploy` prints `Already deployed with this configuration.` and reuses the timelock, which works only if its readiness op was cancelled, not executed. For a fresh timelock, change the delay (e.g. `--min-delay 601`) |
 | RPC | `export STARKNET_RPC_URL=<url>`. Scripts stop if it serves another chain. `sncast` uses `$SEPOLIA_RPC` |
 | Page port | `export SIGN_PORT=<port>` before `npm run sign`, open `http://localhost:<port>` |
 

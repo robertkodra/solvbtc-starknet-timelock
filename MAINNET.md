@@ -78,7 +78,7 @@ Each point below must be decided before the handover, because after it the only 
 - If it is compromised, nobody else can cancel what it schedules, and its changes go through after 72h.
 - If it is lost (signers lose keys, threshold no longer reachable), or it renounces its proposer role, nobody can ever schedule anything again. Every seat (adapter owner, admin, LayerZero delegate, token governance) is then locked permanently: no rate-limit changes, no DVN changes, no upgrades, no way back.
 
-**Why before:** roles can be added after the handover only through a 72h operation that the multisig itself schedules, so this is possible later only while the multisig works. The scripts as they are deploy the timelock with the multisig as sole proposer and executor (the address commits to that, see step 6), and the handover grants the pause role to the multisig only. Granting extra roles at deploy time changes the constructor arguments, the address, and the checks in `deploy`, `migration` and `verify`: a script change. Granting them in the handover changes the 7 calls: also a script change. Either way, rehearse it on Sepolia first. If the decision is to add roles after the handover, put that operation first in section 7, and schedule it the same day.
+**Why before:** roles can be added after the handover only through a 72h operation that the multisig itself schedules, so this is possible later only while the multisig works. The scripts as they are deploy the timelock with the multisig as sole proposer and executor (the address commits to that, see step 4), and the handover grants the pause role to the multisig only. Granting extra roles at deploy time changes the constructor arguments, the address, and the checks in `deploy`, `migration` and `verify`: a script change. Granting them in the handover changes the 7 calls: also a script change. Either way, rehearse it on Sepolia first. If the decision is to add roles after the handover, put that operation first in section 7, and schedule it the same day.
 
 Decision record: audit `<DECISION_3_1>`; delay floor `<DECISION_3_2>`; extra canceller, pauser or proposer `<DECISION_3_3>`.
 
@@ -90,7 +90,7 @@ Decision record: audit `<DECISION_3_1>`; delay floor `<DECISION_3_2>`; extra can
 - Deployed on-chain (Ready usually deploys it with its first transaction). `deploy` and `migration` refuse an address with no contract.
 - Not the owner account. `migration` refuses `SOLV_MULTISIG is the current owner`.
 - **Every signer proven:** a test transaction from the multisig (for example sending a small amount of STRK to itself or another account) that each signer confirms in turn, so each signer's wallet, device and confirmation flow is known to work. Then one that reaches the threshold and is executed.
-- STRK on the multisig for about 3 transactions (readiness schedule and cancel, the first change in section 7) and for later operations.
+- STRK on the multisig for about 4 transactions (readiness schedule and cancel; schedule and execute of the first operation in section 7) and for later operations.
 - The threshold is one the signers can always reach. Above the number of signers who can still sign, the multisig freezes, and with it the timelock and every seat (see 3.3).
 
 The timelock address follows from this multisig address, so fix the multisig before anything else and do not change it afterwards.
@@ -109,14 +109,14 @@ The timelock address follows from this multisig address, so fix the multisig bef
 
 ### 4.4 Last instant changes
 
-Until the handover, the owner changes the adapter instantly. Afterwards, every change takes 72h. Make any change Solv already wants **before** the handover, from the owner, and re-run steps 3 and 8 afterwards:
+Until the handover, the owner changes the adapter instantly. Afterwards, every change takes 72h. Make any change Solv already wants **before** the handover, from the owner, with the owner's own wallet or tooling (the scripts here build only timelock operations and the handover):
 
-- **Inbound rate limits.** Read on mainnet at block 18,040,926: outbound to Ethereum (eid 30101) is limited to 5 SolvBTC per 86400s; inbound limits are switched off (`is_inbound_enabled` false; the inbound entry for eid 30101 is limit 0, window 0). If you want inbound limits, set and enable them now. [scripts/ops/examples/enable-inbound-rate-limit.json](scripts/ops/examples/enable-inbound-rate-limit.json) shows the calls (5 SolvBTC per 24h from Ethereum, both directions on).
+- **Inbound rate limits.** Read on mainnet at block 18,040,926: outbound to Ethereum (eid 30101) is limited to 5 SolvBTC per 86400s; inbound limits are switched off (`is_inbound_enabled` false; the inbound entry for eid 30101 is limit 0, window 0). If you want inbound limits, set and enable them now. [scripts/ops/examples/enable-inbound-rate-limit.json](scripts/ops/examples/enable-inbound-rate-limit.json) shows the two calls and their arguments (5 SolvBTC per 24h from Ethereum, both directions on); it is written as a timelock operation for after the handover, so before it the owner sends the same calls directly.
 - **DVN configuration** on the endpoint (libraries, required and optional DVNs, confirmations), for every pathway.
 - **Fees** and **enforced options**.
 - **Peers** for any chain to be added soon.
 
-Record what changed and the transactions in section 8. Then check again that the owner still holds every seat: step 3.
+Record what changed and the transactions in section 8. Then check again that the owner still holds every seat: step 3 (`15/15`; once `SOLV_TIMELOCK` is exported, the same command shows `27/27` as in step 6). If step 8 has already run, run it again.
 
 ### 4.5 Monitoring and on-call
 
@@ -140,7 +140,7 @@ Code: tag or commit `<MAINNET_TAG>`, agreed between us and you before the day. B
 
 - Who runs T1 and T2: `<OPERATOR>`. Who holds the owner account: `<OWNER_HOLDER>`. Multisig signers available on the day: `<SIGNERS_ON_CALL>`.
 - Day of the handover: `<DATE_UTC>`. We are on the call.
-- The readiness op (step 7) only needs to be scheduled, not executable, so the handover can follow within minutes. Plan steps 1 to 8 on the day before and steps 8 to 15 on the day.
+- The readiness op (step 7) only needs to be scheduled, not executable, so the handover can follow within minutes. Plan steps 1 to 8 on the day before and steps 8 to 15 on the day. New terminals on the day need the exports again, in T1 and T2, from the same `scripts/` folder: the `# T1 and T2` block of step 2 and `SOLV_TIMELOCK` from step 6 (not the deployer key, which is no longer needed).
 
 ## 5. Steps
 
@@ -151,7 +151,7 @@ Use two terminals in `scripts/`: **T1** for every script, **T2** only for the si
 What the page shows on mainnet:
 - The banner at the top says `Network: mainnet`, in red, followed by the addresses it knows: `adapter`, `token`, `endpoint`, `owner`, and, once exported, `timelock` and `multisig`. Check them against section 1 and section 8. If `timelock` or `multisig` is missing, T2 lacks that export: stop, export, restart.
 - Box 4 always shows the warning `Mainnet: this transaction is real.`. On mainnet, that warning alone is the pass: it means the network and the signer match. Any other line in box 4 means stop. For example `The connected account isn't the multisig (…). The transaction will most likely fail.` or `The wallet is on sepolia, but this page is set up for mainnet.` (which also disables the button).
-- **Sign with wallet** opens a confirmation that starts `MAINNET:` and names the file, the action, the number of calls and the account. Then Ready shows the transaction: check the contract and function names there too.
+- **Sign with wallet** opens a browser confirmation, `Ask the wallet to sign this?`, with a line starting `MAINNET:` that names the file, the action, the number of calls and the account. Then Ready shows the transaction: check the contract and function names there too.
 - After the wallet accepts it, the page shows `Submitted to the wallet.` and a Voyager link to the transaction.
 
 To sign: connect the wallet, click the file, pick the action, check box 4 as above, click **Sign with wallet**, confirm, approve in the wallet. For the multisig: one signer submits through the page, other signers confirm in Ready up to the threshold, then one clicks the wallet's own **Execute** to send it. That button sends whatever action was signed (`schedule`, `execute` or `cancel`). It is not the timelock's `execute` action.
@@ -160,7 +160,7 @@ To switch account: **Disconnect** on the page (it only forgets the account), sel
 
 ### Step 1. Install and build
 
-Gets the agreed code, installs the toolchain, and builds the timelock contract locally, so the deploy can prove it is the reviewed build. Run from the folder you want the repo in, a new one.
+Gets the agreed code, installs the toolchain, and builds the timelock contract locally, so the deploy can prove it is the reviewed build. Run from the folder you want the repo in, a new one. If you don't have asdf or Node 22, install them first as in [REHEARSAL.md](REHEARSAL.md) step 1.
 ```bash
 # T1: get the code at the agreed tag
 git clone https://github.com/robertkodra/solvbtc-starknet-timelock.git solvbtc-mainnet && cd solvbtc-mainnet && git checkout <MAINNET_TAG>
@@ -175,8 +175,6 @@ asdf install
 scarb --version && sncast --version && node --version
 scarb build && cd scripts && npm ci
 ```
-Install asdf and Node as in [REHEARSAL.md](REHEARSAL.md) step 1 if you don't have them.
-
 Pass: `git rev-parse HEAD` prints the agreed commit hash; `scarb 2.21.0`, `sncast 0.64.1`, Node `v22` or later; the last line exits 0; `scripts/out/` does not exist yet.
 
 ### Step 2. Set the environment for mainnet
@@ -228,7 +226,7 @@ Pass, in this order:
 - `Simulated        declare ok, fee ~… STRK` and `Simulated        deploy  ok, fee ~… STRK`
 - `Simulation only (~… STRK). Re-run with --send to broadcast.`
 
-If someone has already declared the class, there is no `declare` line. If the address already holds the timelock (anyone can deploy the identical one, see below), you get `Already deployed with this configuration.` and the checks of step 5 instead: that is the same contract, continue at step 6.
+If someone has already declared the class, there is no `declare` line. If the address already holds the timelock (anyone can deploy the identical one, see below), you get `Already deployed with this configuration.` and the checks of step 5 instead: that is the same contract. Run the `unset` line of step 5, then continue at step 6.
 
 **Why the address is known in advance.** The timelock is deployed through the Universal Deployer with the fixed salt `SOLV_TIMELOCK` and no deployer in the address. So its address follows from three things only: the class hash (the reviewed build), the multisig, and the 72h delay. Anyone who deploys it with the same three gets the same address and the same configuration; a different multisig or delay gives a different address. `migration` and `verify` recompute it instead of trusting `SOLV_TIMELOCK`.
 
@@ -331,6 +329,8 @@ Read through together on the call, right before step 10. Any "no" stops the hand
 - [ ] Page restarted after step 6 and reloaded after step 8; banner `Network: mainnet` lists the timelock and multisig as in section 8.
 - [ ] Everyone agrees: go.
 
+Pass: every box ticked. Record the time in section 8.
+
 ### Step 10. The owner signs the handover
 
 The one transaction that moves every seat from the owner to the timelock and gives the multisig the pause role. All 7 calls succeed or none do.
@@ -338,7 +338,7 @@ The one transaction that moves every seat from the owner to the timelock and giv
 Reload the page. **Disconnect** if the multisig is connected, select the **owner** in Ready, **Connect**. Click `migration.json`. Check:
 - Box 3: `Handover multicall`, `7 calls in one transaction:`, in the order of step 8, with `timelock`, `multisig` and `owner` shown next to their addresses.
 - Box 4: only `Mainnet: this transaction is real.`
-- The confirmation: `MAINNET: Handover multicall, sign, 7 calls, from 0x…` with the owner's address.
+- The confirmation's second line: `MAINNET: Handover multicall, sign, 7 calls, from 0x…` with the owner's address.
 - Ready: 7 calls, to the adapter and the token, as above.
 
 Approve once. Then open the Voyager link the page shows and wait until the transaction is accepted and its status is succeeded. Do not sign again while it is pending: check Voyager first.

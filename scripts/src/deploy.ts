@@ -20,7 +20,7 @@ import {
   isPlaceholder,
 } from "./config.js";
 import { call, callBool, classHashAt, provider } from "./chain.js";
-import { expectedTimelockAddress, timelockConstructorCalldata } from "./timelock.js";
+import { expectedTimelockAddress, readableDelay, timelockConstructorCalldata } from "./timelock.js";
 
 function fail(message: string): never {
   console.error(message);
@@ -65,7 +65,7 @@ const expectedAddress = expectedTimelockAddress(minDelay, MULTISIG);
 
 console.log(`Network          ${NETWORK}`);
 console.log(`Class hash       ${classHash} (matches reviewed build)`);
-console.log(`Min delay        ${minDelay}s (${minDelay / 3600}h)`);
+console.log(`Min delay        ${minDelay}s (${readableDelay(minDelay)})`);
 console.log(`Multisig         ${MULTISIG} (proposer, canceller, executor)`);
 console.log(`Timelock address ${expectedAddress}`);
 

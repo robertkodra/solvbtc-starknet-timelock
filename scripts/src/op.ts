@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { CairoCustomEnum, CallData, num, shortString, type Abi, type Call } from "starknet";
 import { MIN_DELAY, TIMELOCK, resolveTarget } from "./config.js";
 import { call, provider } from "./chain.js";
-import { timelockPayloads, toTimelockCall } from "./timelock.js";
+import { readableDelay, timelockPayloads, toTimelockCall } from "./timelock.js";
 
 type SpecCall = {
   to: string;
@@ -119,7 +119,7 @@ fs.writeFileSync(outFile, JSON.stringify(result, null, 2) + "\n");
 
 console.log(`${spec.description}`);
 console.log(`  operation id  ${payloads.id}`);
-console.log(`  delay         ${delay}s (${delay / 3600}h)`);
+console.log(`  delay         ${delay}s (${readableDelay(delay)})`);
 console.log(`  status        ${status}`);
 console.log(`  multisig      1) ${payloads.schedule.entrypoint} now  2) ${payloads.execute.entrypoint} after the delay`);
 console.log(`  written to    scripts/out/${path.basename(outFile.pathname)}`);

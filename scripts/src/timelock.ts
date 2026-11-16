@@ -24,6 +24,20 @@ export function expectedTimelockAddress(minDelay: BigNumberish, multisig: string
   );
 }
 
+/** A delay for people: 259200 → "72h", 600 → "10m", 5430 → "1h 30m 30s". */
+export function readableDelay(seconds: number): string {
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return `${seconds}s`;
+  const parts = [
+    [Math.floor(seconds / 3600), "h"],
+    [Math.floor((seconds % 3600) / 60), "m"],
+    [seconds % 60, "s"],
+  ] as const;
+  return parts
+    .filter(([n]) => n)
+    .map(([n, unit]) => `${n}${unit}`)
+    .join(" ");
+}
+
 export interface TimelockCall {
   to: string;
   selector: string;

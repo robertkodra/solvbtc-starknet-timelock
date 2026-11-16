@@ -12,44 +12,50 @@ export const RPC_URL = process.env.STARKNET_RPC_URL ?? DEFAULT_RPC[NETWORK];
 export const CHAIN_ID = { mainnet: "0x534e5f4d41494e", sepolia: "0x534e5f5345504f4c4941" }[NETWORK];
 
 type Deployment = { adapter: string; token: string; endpoint: string; currentOwner: string };
-const DEPLOYMENTS: Record<typeof NETWORK, Deployment> = {
-  // Solv's SolvBTC deployment. Today's owner is an Argent account with no guardian; it is also
-  // the admin, the LayerZero delegate and the token governance admin.
-  mainnet: {
-    adapter: "0x07a80371335839639f32a8faddf52f4cfc35bd06f77cf0c4d054dd349f5ccee9",
-    token: "0x0593e034dda23eea82d2ba9a30960ed42cf4a01502cc2351dc9b9881f9931a68",
-    endpoint: "0x0524e065abff21d225fb7b28f26ec2f48314ace6094bc085f0a7cf1dc2660f68",
-    currentOwner: "0x0371d2d9fa835079a8c0b2179b7cdd575e67f6255655b0911856372e347847c",
-  },
-  // Rehearsal mirror (run 2) built by src/sepolia-mirror.ts: same adapter and token classes as mainnet,
-  // LayerZero's Sepolia endpoint, and the rehearsal deployer in the owner's seats. Run 2 has
-  // already been handed to its timelock; later runs are selected with the MIRROR_* variables below.
-  sepolia: {
-    adapter: "0x07d93629aaf18068028f0e2cad763508038f88d66a224e9cf336e8fc63dae501",
-    token: "0x0238cb736e1865d64031c91da4bc6c6c2ee74bf88a9b5696e9cfccfac6eeafe4",
-    endpoint: "0x0316d70a6e0445a58c486215fac8ead48d3db985acde27efca9130da4c675878",
-    currentOwner: "0x02ef3ad7ee6bbb831baf3d063dcc5b3a9850d8a0a16e6a05b8fdf8051a535387",
-  },
-};
 
-// Sepolia only: MIRROR_ADAPTER, MIRROR_TOKEN and MIRROR_OWNER, printed by sepolia-mirror, point
-// every script at a fresh mirror. Mainnet addresses can't be overridden.
-const mirror: Partial<Deployment> =
-  NETWORK === "sepolia"
-    ? Object.fromEntries(
-        Object.entries({
-          adapter: process.env.MIRROR_ADAPTER,
-          token: process.env.MIRROR_TOKEN,
-          currentOwner: process.env.MIRROR_OWNER,
-        }).filter(([, value]) => value),
-      )
-    : {};
+// Solv's SolvBTC deployment. Today's owner is an Argent account with no guardian; it is also the
+// admin, the LayerZero delegate and the token governance admin. Mainnet addresses can't be overridden.
+const MAINNET: Deployment = {
+  adapter: "0x07a80371335839639f32a8faddf52f4cfc35bd06f77cf0c4d054dd349f5ccee9",
+  token: "0x0593e034dda23eea82d2ba9a30960ed42cf4a01502cc2351dc9b9881f9931a68",
+  endpoint: "0x0524e065abff21d225fb7b28f26ec2f48314ace6094bc085f0a7cf1dc2660f68",
+  currentOwner: "0x0371d2d9fa835079a8c0b2179b7cdd575e67f6255655b0911856372e347847c",
+};
+const LZ_SEPOLIA_ENDPOINT = "0x0316d70a6e0445a58c486215fac8ead48d3db985acde27efca9130da4c675878";
+
+// Sepolia: a rehearsal mirror built by src/sepolia-mirror.ts, selected by the MIRROR_* line it
+// prints. There is no default: a rehearsal hands its mirror to a timelock for good, so a stale
+// one must not be picked up silently. sepolia-mirror creates them, so it runs without: it says so
+// by importing building-mirror.ts first, and gets empty addresses it doesn't use.
+function sepoliaMirror(): Deployment {
+  const env = {
+    MIRROR_ADAPTER: process.env.MIRROR_ADAPTER,
+    MIRROR_TOKEN: process.env.MIRROR_TOKEN,
+    MIRROR_OWNER: process.env.MIRROR_OWNER,
+  };
+  const missing = Object.keys(env).filter((name) => !env[name as keyof typeof env]);
+  const buildingMirror = (globalThis as Record<symbol, unknown>)[Symbol.for("solv.buildingMirror")] === true;
+  if (missing.length && !buildingMirror) {
+    console.error(
+      `NETWORK=sepolia needs the mirror's addresses; missing ${missing.join(", ")}. ` +
+        "Export the line npm run sepolia-mirror printed for this rehearsal.",
+    );
+    process.exit(1);
+  }
+  return {
+    adapter: env.MIRROR_ADAPTER ?? "",
+    token: env.MIRROR_TOKEN ?? "",
+    endpoint: LZ_SEPOLIA_ENDPOINT,
+    currentOwner: env.MIRROR_OWNER ?? "",
+  };
+}
+
 export const {
   adapter: ADAPTER,
   token: TOKEN,
   endpoint: ENDPOINT,
   currentOwner: CURRENT_OWNER,
-} = { ...DEPLOYMENTS[NETWORK], ...mirror };
+} = NETWORK === "mainnet" ? MAINNET : sepoliaMirror();
 
 /** 72 hours, the same as Solv's Ethereum TimelockController. */
 export const MIN_DELAY = 72 * 60 * 60;

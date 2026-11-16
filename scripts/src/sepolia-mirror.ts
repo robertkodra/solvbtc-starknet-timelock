@@ -12,6 +12,7 @@
 //
 // The token's minter is the deployer, not the adapter: each address depends on the other's,
 // so they can't both be fixed at construction. Minting isn't part of the admin rehearsal.
+import "./building-mirror.js"; // first: tells config.ts this run creates the MIRROR_* addresses
 import { parseArgs } from "node:util";
 import { Account, CairoCustomEnum, CallData, cairo, hash, num, shortString, type Call } from "starknet";
 import { NETWORK, Roles } from "./config.js";

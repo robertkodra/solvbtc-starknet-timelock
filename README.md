@@ -16,7 +16,7 @@ This puts every admin seat of Solv's SolvBTC LayerZero OFT on Starknet behind a 
 | Timelock proposer, canceller and executor | — | Multisig |
 | Timelock admin | — | The timelock itself |
 
-Addresses are in [scripts/src/config.ts](scripts/src/config.ts).
+Mainnet addresses are in [scripts/src/config.ts](scripts/src/config.ts).
 
 ## Contract
 
@@ -46,14 +46,14 @@ Run these from `scripts/` with Node 22 or later, after `npm ci`.
   - `NETWORK`: `mainnet` (the default) or `sepolia`;
   - `STARKNET_RPC_URL`: optional, defaulting to `https://{mainnet,sepolia}.nodes.starknet.org/rpc/v0_10`. Every script stops if the RPC serves a different chain than `NETWORK`;
   - `SOLV_MULTISIG` and `SOLV_TIMELOCK`;
-  - Sepolia only: `MIRROR_ADAPTER`, `MIRROR_TOKEN` and `MIRROR_OWNER`, printed by `sepolia-mirror`, select a mirror.
+  - Sepolia only: `MIRROR_ADAPTER`, `MIRROR_TOKEN` and `MIRROR_OWNER`, printed by `sepolia-mirror`, select the mirror. There is no default: every script except `sepolia-mirror` stops if one is missing.
 - **Keys are read from the environment only.** Outputs go to `scripts/out/`, which is gitignored.
 
 | Command | What it does |
 |---|---|
 | `npm run deploy` | Declares the timelock if needed and deploys it with the multisig's roles, after checking the class hash and that the multisig is a deployed contract.<br>• Simulates unless you pass `--send`.<br>• Needs `DEPLOYER_ADDRESS` and `DEPLOYER_PRIVATE_KEY`.<br>• `--min-delay` works on Sepolia only. |
-| `npm run verify -- --expect before\|after` | Read-only check of the adapter, endpoint, token and timelock seats.<br>• After the handover it also checks the timelock's class, delay and address, that nobody but the timelock holds the adapter manager roles or the token upgrade governor role, and that execution isn't open to anyone.<br>• `after` requires `SOLV_TIMELOCK` and `SOLV_MULTISIG`. |
-| `npm run migration` | Pre-flight checks, then builds the 7-call handover into `migration.json` (for a wallet) and `migration.toml` (for `sncast multicall run`). It refuses to continue unless:<br>• the timelock has the reviewed class and a 72h delay;<br>• its address is the one deployed for this multisig and delay;<br>• the multisig still holds its roles and is a deployed contract;<br>• the readiness op is pending.<br>`--simulate` runs the handover as the current owner against live state. `--dry-run` skips the checks and accepts placeholders. `--send` (Sepolia only) signs with `OWNER_PRIVATE_KEY`. |
+| `npm run verify -- --expect before\|after` | Read-only check of the adapter, endpoint, token and timelock seats.<br>• After the handover it also checks the timelock's class, delay (72h, mainnet only) and address, that nobody but the timelock holds the adapter manager roles or the token upgrade governor role, and that execution isn't open to anyone.<br>• `after` requires `SOLV_TIMELOCK` and `SOLV_MULTISIG`. |
+| `npm run migration` | Pre-flight checks, then builds the 7-call handover into `migration.json` (for a wallet) and `migration.toml` (for `sncast multicall run`). It refuses to continue unless:<br>• the timelock has the reviewed class and, on mainnet, a 72h delay (Sepolia accepts any delay);<br>• its address is the one deployed for this multisig and delay;<br>• the multisig still holds its roles and is a deployed contract;<br>• the readiness op is pending.<br>`--simulate` runs the handover as the current owner against live state. `--dry-run` skips the checks and accepts placeholders. `--send` (Sepolia only) signs with `OWNER_PRIVATE_KEY`. |
 | `npm run op -- <spec.json>` | Builds the `schedule`, `execute` and `cancel` calls for an operation spec, using the delay read from the chain, and checks the operation id against the timelock's `hash_operation_batch`. |
 | `npm run sign` | Serves a signing page on `localhost:5174`. It shows the calls in a `scripts/out/` file (`migration.json`, or an op's `schedule`, `execute` and `cancel`) and asks a browser wallet to sign them. It refuses to send if the wallet is on another network, and never handles a key. |
 | `npm run typecheck` | Runs `tsc`. |

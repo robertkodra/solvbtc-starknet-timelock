@@ -34,7 +34,7 @@ Use two terminals in `scripts/`, both with the same exports: **T1** for scripts,
 
 To sign on the page: connect the wallet, click the file, pick the action, check that box 4 says `Network and signer match.`, click **Sign with wallet**, confirm, approve in the wallet. For the multisig, signers confirm up to the threshold, then one clicks the wallet's own **Execute** to send it. That button sends whatever action you signed (`schedule`, `execute` or `cancel`). It is not the timelock's `execute` action.
 
-**1. Install and build** (from the parent folder)
+**1. Install and build.** Gets the code and builds the timelock contract locally, so the deploy can prove it is the reviewed build. Run from the parent folder.
 ```bash
 git clone https://github.com/robertkodra/solvbtc-starknet-timelock.git && cd solvbtc-starknet-timelock && git checkout rehearsal
 scarb --version && node --version
@@ -42,7 +42,7 @@ scarb build && cd scripts && npm ci
 ```
 Pass: `scarb 2.21.0`, Node `v22` or later, and the last line exits 0.
 
-**2. Deploy the test copy and set the environment.** The deploy is rehearsal only: on mainnet the real adapter and token already exist, so it is skipped. The copy uses the same adapter and token classes as mainnet and mainnet's rate limits, with every seat held by your owner account.
+**2. Deploy the test copy and set the environment.** Creates a Sepolia stand-in for SolvBTC's adapter and token (same classes, mainnet's rate limits) with every admin seat held by your owner account, as on mainnet today, then points the scripts at it. Rehearsal only: on mainnet the real contracts exist, so the deploy is skipped.
 
 T1 (the key isn't echoed). `MIRROR_RUN` is any number this deployer hasn't used yet; the plan says `(already deployed)` if it has.
 ```bash
@@ -60,77 +60,83 @@ export SOLV_MULTISIG=<SOLV_SEPOLIA_MULTISIG>
 export SEPOLIA_RPC=https://sepolia.nodes.starknet.org/rpc/v0_10   # for sncast
 ```
 
-**3. Check the seats before**
+**3. Check the seats before.** Reads the chain and shows who holds each admin seat. Nothing is sent.
 ```bash
 npm run verify -- --expect before
 ```
 Pass: `15/15 checks passed`; `adapter owner` and `endpoint delegate` show your owner account.
 
-**4. Simulate the timelock deploy** (T1, where the deployer variables from step 2 are still set)
+Reading the output:
+- `adapter owner` and `DEFAULT_ADMIN`: the owner account runs the bridge and can grant roles.
+- `PAUSE_MANAGER`, `RATE_LIMITER_MANAGER`, `FEE_MANAGER`, `UPGRADE_MANAGER`: shortcut roles. Nobody holds them, so there is no way around the owner.
+- `endpoint delegate`: the seat on LayerZero's endpoint that sets this bridge's DVNs and libraries and can skip or clear messages.
+- `token governance admin`, `upgrade governor`, `upgrade delay`: who can appoint a token upgrader, that nobody is one, and that the token's own delay is 0.
+
+**4. Simulate the timelock deploy.** A dry run: checks the build and the multisig, and prints the address the timelock will get. Nothing is sent. Use T1, where the deployer variables from step 2 are still set.
 ```bash
 npm run deploy -- --min-delay 600
 ```
 Pass: `(matches reviewed build)`, `600s (10m)`, a `Simulated … deploy  ok` line, then `Simulation only`. Note the `Timelock address`.
 
-**5. Deploy the timelock**
+**5. Deploy the timelock.** Deploys it with the multisig as proposer, canceller and executor, and the timelock as its own admin. The deployer gets no rights.
 ```bash
 npm run deploy -- --send --min-delay 600
 unset DEPLOYER_PRIVATE_KEY DEPLOYER_ADDRESS
 ```
 Pass: all six `Checks` are `true`, then `Timelock at <TIMELOCK>`, the same address as step 4.
 
-**6. Confirm the timelock** (export in T1 and T2)
+**6. Confirm the timelock.** Checks it is the reviewed contract, at the address that follows from your multisig and delay, with the right roles. No seat has moved yet. Export in T1 and T2.
 ```bash
 export SOLV_TIMELOCK=<TIMELOCK>
 npm run verify -- --expect before
 ```
 Pass: `PASS  timelock address = deployed for multisig` and `26/26 checks passed`.
 
-**7. Multisig schedules the readiness op**
+**7. Multisig schedules the readiness op.** A harmless call that proves the signers, the wallet and the page work before anything irreversible. The handover script refuses to continue until it is pending.
 ```bash
 npm run op -- ops/readiness.json
 ```
 Start the page in T2 (`npm run sign`, after `SOLV_TIMELOCK` is exported), open `http://localhost:5174`. Connect the **multisig**, sign `op-readiness.json` with action `schedule`. Re-run the `op` command.
 Pass: `status scheduled, executable from <time>`.
 
-**8. Pre-flight and simulate the handover**
+**8. Pre-flight and simulate the handover.** Runs the safety checks, builds the 7 calls into `migration.json`, and simulates them as the current owner against live state. Nothing is sent.
 ```bash
 npm run migration -- --simulate
 ```
 Pass: `Timelock … checked`, 7 calls listed, `Simulation against sepolia: succeeded.`
 
-**9. Owner signs the handover.** Reload the page, connect the **owner**, sign `migration.json` (7 calls). Record the tx.
+**9. Owner signs the handover.** The one transaction that moves every seat from the owner to the timelock and gives the multisig the pause role. All 7 calls succeed or none do. Reload the page, connect the **owner**, sign `migration.json` (7 calls). Record the tx.
 
-**10. Check the seats after**
+**10. Check the seats after.** The same check as step 3, now expecting the timelock in every seat and the old owner in none.
 ```bash
 npm run verify -- --expect after
 ```
 Pass: `26/26 checks passed (expecting state after migration)`.
 
-**11. Old owner is refused**
+**11. Old owner is refused.** Simulates the handover again as the old owner. It must fail: that account has no powers left.
 ```bash
 npm run migration -- --simulate
 ```
 Pass: `Simulation REVERTED:` with `Caller is missing role`, exit code 1.
 
-**12. Schedule a rate-limit change.** Do this before 13 and 14: they fit in the 10-minute wait.
+**12. Schedule a rate-limit change.** The normal way to change the bridge from now on: the multisig schedules it, and it can run only after the delay. Do this before 13 and 14: they fit in the 10-minute wait.
 ```bash
 npm run op -- ops/examples/raise-ethereum-outbound-limit.json
 ```
 Page: multisig, `op-raise-ethereum-outbound-limit.json`, action `schedule`. Re-run `op`.
 Pass: `status scheduled, executable from <T>`. Note `<T>`.
 
-**13. Try to execute early.** Immediately, same file, action `execute`, from the multisig.
+**13. Try to execute early.** Proves the delay is enforced. Immediately, same file, action `execute`, from the multisig.
 Pass: Ready refuses before sending, with `argent/multicall-failed` wrapping `Timelock: expected Ready op`. If it is sent anyway, it must land before `<T>` and revert with that reason.
 
-**14. Pause and unpause during the wait** (instant; no timelock)
+**14. Pause and unpause during the wait.** The one instant power: the multisig stops and restarts bridging without the timelock.
 ```bash
 npm run pause-calls
 sncast call --url $SEPOLIA_RPC --contract-address $MIRROR_ADAPTER --function is_paused
 ```
 Sign `pause.json` from the multisig, check `is_paused` gives `Response: true`. Sign `unpause.json`, check `Response: false`.
 
-**15. Execute after the delay.** After `<T>`: page, same file, action `execute`, from the multisig.
+**15. Execute after the delay.** The multisig runs the scheduled change. After `<T>`: page, same file, action `execute`, from the multisig.
 ```bash
 npm run op -- ops/examples/raise-ethereum-outbound-limit.json
 sncast call --url $SEPOLIA_RPC --contract-address $MIRROR_ADAPTER --function get_outbound_rate_limit --calldata 30101
@@ -138,10 +144,10 @@ sncast call --url $SEPOLIA_RPC --contract-address $MIRROR_ADAPTER --function get
 Pass: `status done`; `limit: 10000000000000000000_u128` (was `5000000000000000000_u128`).
 Optional: stay paused through step 15. Expected (not yet observed): the execute succeeds and `is_paused` stays `true`. Then unpause.
 
-**16. Cancel the readiness op.** Page: multisig, `op-readiness.json`, action `cancel`. Re-run `npm run op -- ops/readiness.json`.
+**16. Cancel the readiness op.** Removes the harmless call from step 7, and shows a scheduled change can be withdrawn. Page: multisig, `op-readiness.json`, action `cancel`. Re-run `npm run op -- ops/readiness.json`.
 Pass: `status not scheduled`. Cancel it; don't execute it.
 
-**17. Final check**
+**17. Final check.** The end state: the timelock holds every seat, and the multisig holds only its timelock roles and pause.
 ```bash
 npm run verify -- --expect after
 ```

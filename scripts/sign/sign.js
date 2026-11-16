@@ -70,7 +70,11 @@ function hint(felt) {
 const isCall = (c) =>
   c && typeof c.contractAddress === "string" && typeof c.entrypoint === "string" && Array.isArray(c.calldata);
 
-/** migration.json (an array of calls), op-*.json (schedule / execute / cancel), or {calls}. */
+/**
+ * migration.json (an array of calls), op-*.json (schedule / execute / cancel), or {calls} such as
+ * pause.json. A {calls} file may name its signer ("owner", "multisig"); without one, the signer
+ * isn't checked.
+ */
 function parse(name, json) {
   const dryRun = name.includes(".dry-run");
   if (Array.isArray(json) && json.length && json.every(isCall)) {
@@ -88,7 +92,8 @@ function parse(name, json) {
     };
   }
   if (json && Array.isArray(json.calls) && json.calls.length && json.calls.every(isCall)) {
-    return { name, dryRun, title: json.description ?? name, signer: null, actions: { sign: json.calls } };
+    const signer = typeof json.signer === "string" ? json.signer : null;
+    return { name, dryRun, title: json.description ?? name, signer, actions: { sign: json.calls } };
   }
   throw new Error("not a migration.json, op-*.json or {\"calls\": [...]} file");
 }
@@ -123,19 +128,24 @@ function renderInner(call) {
   );
 }
 
-function problems() {
+/** What to show before signing: [kind, text] pairs. "bad" blocks the Sign button. */
+function checks() {
   const file = state.file;
   const list = [];
   if (file.dryRun) list.push(["bad", "This is a dry-run file with placeholders: it can't be signed."]);
   if (!state.account) {
     list.push(["bad", "Connect a wallet first."]);
   } else {
-    if (!same(chainHex(state.chainId), state.config.chainId)) {
+    const networkOk = same(chainHex(state.chainId), state.config.chainId);
+    if (!networkOk) {
       const on = NETWORK_NAMES[chainHex(state.chainId)] ?? state.chainId;
       list.push(["bad", `The wallet is on ${on}, but this page is set up for ${state.config.network}. Switch networks in the wallet, then reconnect.`]);
     }
     const expected = file.signer && state.config.addresses[file.signer];
-    if (file.signer && !expected) {
+    if (!file.signer) {
+      if (networkOk) list.push(["ok", "Network matches."]);
+      list.push(["warn", "Signer not checked: this file doesn't name one. Make sure the connected account is the one that should sign."]);
+    } else if (!expected) {
       list.push(["warn", `No ${file.signer} address is configured, so the signer can't be checked.`]);
     } else if (expected && !same(state.account, expected)) {
       list.push(["warn", `The connected account isn't the ${file.signer} (${expected}). The transaction will most likely fail.`]);
@@ -146,7 +156,7 @@ function problems() {
 }
 
 function renderChecks() {
-  const list = problems();
+  const list = checks();
   $("checks").replaceChildren(
     ...(list.length ? list.map(([kind, text]) => note(kind, text)) : [note("ok", "Network and signer match.")]),
   );
@@ -213,7 +223,8 @@ function load(name, text) {
 
 function wallets() {
   const found = new Map();
-  for (const key of Object.keys(window)) {
+  // getOwnPropertyNames, not Object.keys: Ready (formerly Argent X) injects a non-enumerable property.
+  for (const key of Object.getOwnPropertyNames(window)) {
     if (!key.startsWith("starknet")) continue;
     const wallet = window[key];
     if (wallet && typeof wallet === "object" && (typeof wallet.request === "function" || typeof wallet.enable === "function")) {
@@ -252,17 +263,48 @@ async function connect(wallet) {
       `Connected ${wallet.name ?? wallet.id}: `,
       el("span", { class: "mono" }, state.account),
       known ? ` (${known})` : "",
-      ` · ${NETWORK_NAMES[chainHex(chainId)] ?? chainId}`,
+      ` · ${NETWORK_NAMES[chainHex(chainId)] ?? chainId} `,
+      el("button", { onclick: disconnect }, "Disconnect"),
     );
     if (typeof wallet.on === "function" && !listening.has(wallet)) {
       listening.add(wallet);
-      wallet.on("accountsChanged", () => connect(wallet));
-      wallet.on("networkChanged", () => connect(wallet));
+      // Only the connected wallet may refresh the page's account: a disconnected one stays ignored.
+      wallet.on("accountsChanged", () => state.wallet === wallet && connect(wallet));
+      wallet.on("networkChanged", () => state.wallet === wallet && connect(wallet));
     }
   } catch (error) {
+    forget();
     $("account").replaceChildren(note("bad", `Couldn't connect: ${error?.message ?? error}`));
   }
   if (state.file) renderChecks();
+}
+
+function forget() {
+  state.wallet = null;
+  state.account = null;
+  state.chainId = null;
+}
+
+/** The wallet API has no disconnect, so this only makes the page forget the account. */
+function disconnect() {
+  forget();
+  $("account").replaceChildren(
+    "Not connected. To use another account, select it in the wallet first, then connect again.",
+  );
+  if (state.file) renderChecks();
+}
+
+/** A wallet error, with whatever detail the wallet attached (a revert reason, an RPC error). */
+function describe(error) {
+  const message = error?.message ?? String(error);
+  let detail = "";
+  try {
+    const data = error?.data ?? error?.cause;
+    if (data) detail = typeof data === "string" ? data : JSON.stringify(data);
+  } catch {
+    // Unserialisable detail: the message alone has to do.
+  }
+  return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
 }
 
 async function sign() {
@@ -270,6 +312,23 @@ async function sign() {
   const calls = file.actions[state.action];
   const what = `${state.config.network.toUpperCase()}: ${file.title}, ${state.action}, ${plural(calls.length, "call")}, from ${state.account}`;
   if (!window.confirm(`Ask the wallet to sign this?\n\n${what}`)) return;
+  // The wallet may have switched account without telling the page; signing would then fail with
+  // an opaque wallet error. Re-read the selected account and stop if it isn't the one shown.
+  if (typeof state.wallet.request === "function") {
+    let current;
+    try {
+      [current] = await state.wallet.request({ type: "wallet_requestAccounts", params: { silent_mode: true } });
+    } catch {
+      // Not every wallet answers a silent request: carry on with the account shown.
+    }
+    if (current && !same(current, state.account)) {
+      await connect(state.wallet);
+      $("result").replaceChildren(
+        note("warn", `The wallet's selected account changed to ${current}. Check the account above, then sign again.`),
+      );
+      return;
+    }
+  }
   $("send").disabled = true;
   $("result").replaceChildren(note("warn", "Waiting for the wallet…"));
   try {
@@ -290,7 +349,8 @@ async function sign() {
       el("p", { class: "mono" }, el("a", { href: VOYAGER_TX[state.config.network] + hash, target: "_blank", rel: "noopener" }, hash)),
     );
   } catch (error) {
-    $("result").replaceChildren(note("bad", `Wallet error: ${error?.message ?? error}`));
+    console.error("Wallet error", error);
+    $("result").replaceChildren(note("bad", `Wallet error: ${describe(error)}`));
   } finally {
     renderChecks();
   }
@@ -318,7 +378,7 @@ async function init() {
       ? names.map((name) =>
           el("button", { onclick: async () => load(name, await (await fetch(`/out/${encodeURIComponent(name)}`)).text()) }, name),
         )
-      : [el("span", { class: "muted" }, "None yet: run npm run migration or npm run op first.")]),
+      : [el("span", { class: "muted" }, "None yet: run npm run migration, op or pause-calls first.")]),
   );
   $("picker").addEventListener("change", async (event) => {
     const file = event.target.files[0];

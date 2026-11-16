@@ -39,13 +39,18 @@ To sign on the page: connect the wallet, click the file, pick the action, check 
 # T1: get the code
 git clone https://github.com/robertkodra/solvbtc-starknet-timelock.git && cd solvbtc-starknet-timelock && git checkout rehearsal
 
-# T1: install Scarb and Starknet Foundry at the versions pinned in .tool-versions (skip if you have them).
-# Needs asdf (https://asdf-vm.com; on macOS: brew install asdf)
+# T1: install asdf, the version manager used below (skip if `asdf --version` works).
+# macOS with Homebrew; other systems: https://asdf-vm.com/guide/getting-started.html
+brew install asdf
+echo 'export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"' >> ~/.zshrc && source ~/.zshrc
+
+# T1: install Scarb and Starknet Foundry at the versions pinned in .tool-versions (skip if you have them)
 asdf plugin add scarb
 asdf plugin add starknet-foundry
 asdf install
 
-# T1: install Node 22 or later (skip if you have it). With nvm (https://github.com/nvm-sh/nvm):
+# T1: install Node 22 or later (skip if `node --version` shows v22 or later).
+# With nvm (install it from https://github.com/nvm-sh/nvm), or download Node from https://nodejs.org
 nvm install 22
 
 # T1: check the versions, then build

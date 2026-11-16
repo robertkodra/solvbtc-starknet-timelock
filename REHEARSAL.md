@@ -87,10 +87,10 @@ npm run verify -- --expect before
 Pass: `15/15 checks passed`; `adapter owner` and `endpoint delegate` show your owner account.
 
 Reading the output:
-- `adapter owner` and `DEFAULT_ADMIN`: the owner account runs the bridge and can grant roles.
-- `PAUSE_MANAGER`, `RATE_LIMITER_MANAGER`, `FEE_MANAGER`, `UPGRADE_MANAGER`: shortcut roles. Nobody holds them, so there is no way around the owner.
+- `adapter owner` and `DEFAULT_ADMIN: current owner`: the owner account runs the bridge and can grant roles.
+- `PAUSE_MANAGER`, `RATE_LIMITER_MANAGER`, `FEE_MANAGER`, `UPGRADE_MANAGER` for the owner and the multisig: shortcut roles. Nobody holds them, so there is no way around the owner.
 - `endpoint delegate`: the seat on LayerZero's endpoint that sets this bridge's DVNs and libraries and can skip or clear messages.
-- `token governance admin`, `upgrade governor`, `upgrade delay`: who can appoint a token upgrader, that nobody is one, and that the token's own delay is 0.
+- `token governance admin`, `token upgrade governor`, `token upgrade delay`: who can appoint a token upgrader, that nobody is one, and that the token's own delay is 0.
 
 **4. Simulate the timelock deploy.** A dry run: checks the build and the multisig, and prints the address the timelock will get. Nothing is sent. Use T1, where the deployer variables from step 2 are still set.
 ```bash
@@ -134,6 +134,7 @@ npm run migration -- --simulate
 Pass: `Timelock … checked`, 7 calls listed, `Simulation against sepolia: succeeded.`
 
 **9. Owner signs the handover.** The one transaction that moves every seat from the owner to the timelock and gives the multisig the pause role. All 7 calls succeed or none do. Reload the page, connect the **owner**, sign `migration.json` (7 calls). Record the tx.
+Pass: the page shows `Submitted to the wallet.` and its Voyager link shows the transaction succeeded.
 
 **10. Check the seats after.** The same check as step 3, now expecting the timelock in every seat and the old owner in none.
 ```bash
@@ -166,7 +167,8 @@ Pass: Ready refuses before sending, with `argent/multicall-failed` wrapping `Tim
 npm run pause-calls
 sncast call --url $SEPOLIA_RPC --contract-address $MIRROR_ADAPTER --function is_paused
 ```
-Sign `pause.json` from the multisig, check `is_paused` gives `Response: true`. Sign `unpause.json`, check `Response: false`.
+Sign `pause.json` from the multisig, then re-run the `sncast call`. Sign `unpause.json`, re-run it again.
+Pass: `Response: true` after the pause, `Response: false` after the unpause.
 
 **15. Execute after the delay.** The multisig runs the scheduled change. After `<T>`: page, same file, action `execute`, from the multisig.
 ```bash
@@ -231,6 +233,8 @@ Wallet notes:
 |---|---|---|
 | Delay | 600s via `--min-delay` | 72h; `--min-delay` is refused |
 | Delay check | `migration` and `verify` accept any delay | Both require exactly 259200s |
+| `verify` with a timelock | 26 checks | 27 checks (one more for the delay) |
+| Signing page, box 4 | `Network and signer match.` | Always `Mainnet: this transaction is real.`; `Network and signer match.` never appears |
 | Test copy | Deployed in step 2 | Not needed: the real adapter and token exist |
 | Adapter, token, owner | From `MIRROR_*` | Fixed in `config.ts`; `MIRROR_*` ignored |
 | Timelock class | Already declared | `deploy` declares it first |

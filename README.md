@@ -6,6 +6,8 @@ This puts every admin seat of Solv's SolvBTC LayerZero OFT on Starknet behind a 
 
 **Sepolia rehearsal:** step by step in [REHEARSAL.md](REHEARSAL.md).
 
+**Mainnet handover:** step by step in [MAINNET.md](MAINNET.md).
+
 ## Seats
 
 | Seat | Before | After |

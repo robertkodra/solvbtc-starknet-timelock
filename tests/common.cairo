@@ -54,26 +54,34 @@ pub fn as_caller(target: ContractAddress, caller: ContractAddress) {
     cheat_caller_address(target, caller, CheatSpan::TargetCalls(1));
 }
 
-fn timelock_constructor_calldata() -> Array<felt252> {
+/// `(min_delay, proposers: [multisig], executors: [multisig], admin: 0)`, as `npm run deploy`.
+fn timelock_constructor_calldata(min_delay: u64, multisig: ContractAddress) -> Array<felt252> {
     let mut calldata = array![];
-    SOLV_MIN_DELAY.serialize(ref calldata);
-    array![MULTISIG].span().serialize(ref calldata);
-    array![MULTISIG].span().serialize(ref calldata);
+    min_delay.serialize(ref calldata);
+    array![multisig].span().serialize(ref calldata);
+    array![multisig].span().serialize(ref calldata);
     let no_admin: ContractAddress = 0.try_into().unwrap();
     no_admin.serialize(ref calldata);
     calldata
 }
 
 pub fn deploy_timelock() -> TimelockABIDispatcher {
+    deploy_timelock_with(SOLV_MIN_DELAY, MULTISIG)
+}
+
+/// A timelock with another delay and multisig, as a rehearsal deploys it.
+pub fn deploy_timelock_with(min_delay: u64, multisig: ContractAddress) -> TimelockABIDispatcher {
     let contract = declare("SolvTimelockController").unwrap().contract_class();
-    let (address, _) = contract.deploy(@timelock_constructor_calldata()).unwrap();
+    let (address, _) = contract
+        .deploy(@timelock_constructor_calldata(min_delay, multisig))
+        .unwrap();
     TimelockABIDispatcher { contract_address: address }
 }
 
 /// Deploys the timelock at a fixed address, so felts produced for that address can be replayed.
 pub fn deploy_timelock_at(address: ContractAddress) -> TimelockABIDispatcher {
     let contract = declare("SolvTimelockController").unwrap().contract_class();
-    contract.deploy_at(@timelock_constructor_calldata(), address).unwrap();
+    contract.deploy_at(@timelock_constructor_calldata(SOLV_MIN_DELAY, MULTISIG), address).unwrap();
     TimelockABIDispatcher { contract_address: address }
 }
 

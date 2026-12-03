@@ -170,7 +170,8 @@ function checks() {
     } else if (!expected) {
       list.push(["warn", `No ${file.signer} address is configured, so the signer can't be checked.`]);
     } else if (expected && !same(state.account, expected)) {
-      list.push(["warn", `The connected account isn't the ${file.signer} (${expected}). The transaction will most likely fail.`]);
+      const who = state.config.addresses[file.signer] ? `the ${file.signer}` : "the file's signer";
+      list.push(["warn", `The connected account isn't ${who} (${expected}). The transaction will most likely fail.`]);
     }
   }
   if (state.config.network === "mainnet") list.push(["warn", "Mainnet: this transaction is real."]);

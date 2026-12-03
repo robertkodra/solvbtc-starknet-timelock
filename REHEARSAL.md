@@ -6,7 +6,7 @@ This is a full run of the handover on **Starknet mainnet**, against a mock copy 
 
 **The transactions are real and cost STRK. They never touch Solv's real adapter, token or owner.** Every script runs with `NETWORK=mainnet-rehearsal`: it takes the mock's addresses from `MIRROR_*`, and stops if any of them is Solv's real adapter, token, endpoint or owner, or if `SOLV_TIMELOCK` is the real 72h timelock. The signing page refuses files built for another `NETWORK` and any call to Solv's real contracts.
 
-The mock: Solv's adapter and token classes (already on mainnet), LayerZero's real mainnet endpoint, mainnet's rate limits (outbound to Ethereum 5 SolvBTC per 24h, inbound off), token name `Solv BTC Mirror`, symbol `tSolvBTC`. It has no peers, so it can't bridge anything.
+The mock: Solv's adapter and token classes (already on mainnet), LayerZero's real mainnet endpoint, mainnet's rate limits (outbound to Ethereum 5 SolvBTC per 24h, inbound off), token name `Timelock Rehearsal Mock`, symbol `tlMOCK` (deliberately not Solv's name). It has no peers, so it can't bridge anything.
 
 Repo `robertkodra/solvbtc-starknet-timelock`, tag or commit **`<REHEARSAL_TAG>`** (agreed before the call). Commands run from `scripts/` unless stated.
 

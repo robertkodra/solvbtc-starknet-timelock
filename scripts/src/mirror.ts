@@ -87,8 +87,8 @@ const tokenSalt = placeholder(`SOLV_MOCK_TOKEN_${saltTag}_${run}`);
 const adapterSalt = placeholder(`SOLV_MOCK_ADAPTER_${saltTag}_${run}`);
 
 const tokenCalldata = new CallData(await abiOfClass(TOKEN_CLASS)).compile("constructor", {
-  name: placeholder("Solv BTC Mirror"),
-  symbol: placeholder("tSolvBTC"),
+  name: placeholder("Timelock Rehearsal Mock"),
+  symbol: placeholder("tlMOCK"),
   decimals: 18,
   initial_supply: cairo.uint256(0),
   recipient: deployer,

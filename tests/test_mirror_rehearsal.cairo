@@ -54,11 +54,11 @@ const UDC: ContractAddress = 0x02ceed65a4bd731034c01113685c831b01c15d7d432f71afb
 const DEPLOYER: ContractAddress = 'MIRROR_DEPLOYER'.try_into().unwrap();
 const OWNER: ContractAddress = 'MIRROR_OWNER'.try_into().unwrap();
 const MOCK_ADAPTER: ContractAddress =
-    0x69ceb44784c8480508b8fef24ee633323205a97486271b757d7f3d489d81b01
+    0x309e290e9e433c91f90e4c3e2aedd58c15f406b124ace1e593d307c4d623760
     .try_into()
     .unwrap();
 const MOCK_TOKEN: ContractAddress =
-    0x44acbe53e992c11ef1294ccb0d8cfe9ef8ee4bf6651ced1e92670a75159ee6f
+    0x694dc8e9f6cea9092e14b20dca745138db75fa55645efe5fabcf71dc0282bbc
     .try_into()
     .unwrap();
 
@@ -79,7 +79,7 @@ fn deployer_calls(to: ContractAddress, entrypoint: felt252, calldata: Array<felt
 fn deploy_mock() {
     let deployer = 'MIRROR_DEPLOYER';
     let owner = 'MIRROR_OWNER';
-    let token = 0x44acbe53e992c11ef1294ccb0d8cfe9ef8ee4bf6651ced1e92670a75159ee6f;
+    let token = 0x694dc8e9f6cea9092e14b20dca745138db75fa55645efe5fabcf71dc0282bbc;
     let adapter = MOCK_ADAPTER;
     deployer_calls(
         UDC,
@@ -87,8 +87,8 @@ fn deploy_mock() {
         array![
             0x5ffbcfeb50d200a0677c48a129a11245a3fc519d1d98d76882d1c9a1b19c6ed,
             0x534f4c565f4d4f434b5f544f4b454e5f4d4e525f31, 0x0, 0x9,
-            0x536f6c7620425443204d6972726f72, 0x74536f6c76425443, 0x12, 0x0, 0x0, deployer,
-            deployer, deployer, 0x0,
+            0x54696d656c6f636b2052656865617273616c204d6f636b, 0x746c4d4f434b, 0x12, 0x0, 0x0,
+            deployer, deployer, deployer, 0x0,
         ],
     );
     deployer_calls(

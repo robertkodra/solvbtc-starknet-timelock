@@ -388,7 +388,6 @@ async function init() {
   const banner = $("network");
   banner.textContent = `Network: ${state.config.network}`;
   if (state.config.chain === "mainnet") banner.classList.add(state.config.rehearsal ? "rehearsal" : "mainnet");
-  if (state.config.rehearsal) banner.after(el("p", { class: "note warn" }, state.config.banner));
   banner.after(
     el(
       "p",
@@ -396,6 +395,7 @@ async function init() {
       Object.entries(state.config.addresses).map(([name, address]) => el("span", {}, `${name} ${address}`, el("br"))),
     ),
   );
+  if (state.config.rehearsal) banner.after(el("p", { class: "note warn" }, state.config.banner));
 
   renderWallets();
   setTimeout(renderWallets, 1000); // some wallets inject after the page loads

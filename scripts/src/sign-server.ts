@@ -11,6 +11,7 @@
 // built for another NETWORK.
 import fs from "node:fs";
 import http from "node:http";
+import { constants } from "starknet";
 import {
   ADAPTER,
   CHAIN,
@@ -52,6 +53,8 @@ const config = {
     owner: CURRENT_OWNER,
     ...(TIMELOCK ? { timelock: TIMELOCK } : {}),
     ...(isPlaceholder(MULTISIG) ? {} : { multisig: MULTISIG }),
+    // mirror.json deploys the mock through the Universal Deployer.
+    ...(REHEARSAL ? { udc: constants.UDC.ADDRESS } : {}),
   },
 };
 

@@ -46,7 +46,7 @@ The contracts involved on mainnet, fixed in [scripts/src/config.ts](scripts/src/
 | Delay check | `migration` and `verify` accept any delay | Both require exactly 259200s. `verify` has one more row, so it shows 27 checks where the rehearsal showed 26 |
 | Timelock | Its own address (it commits to the 600s delay) | The 72h address for the vault, printed by the rehearsal's `deploy` as `Real 72h address` |
 | Timelock class | Declared by the rehearsal's `deploy` | Already declared if the rehearsal ran: no `declare` line, no `Declare tx`. Otherwise `deploy` declares it first |
-| Handover | Page (`migration.json`) | Page (`migration.json`) or `sncast` with `migration.toml`. `migration --send` is refused: `On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia rehearsals.` |
+| Handover | Page (`migration.json`) | Page (`migration.json`) or `sncast` with `migration.toml`. `migration --send` is refused: `On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia only.` |
 | Signing page | Amber banner `Network: mainnet-rehearsal`; box 4 `Mainnet rehearsal: …` | Red banner `Network: mainnet`; box 4 `Mainnet: this transaction is real.` (see 5.0). It refuses files built for another `NETWORK`, so rehearsal files can't be signed here |
 | Waiting | ~10 minutes | 72h or more for every change through the timelock |
 | Attempts | Repeatable with a new mock | One shot. The owner gives up its seats in the same transaction that hands them over |
@@ -489,7 +489,7 @@ Instant, no timelock: `npm run pause-calls`, the multisig signs `pause.json`. `u
 # T1
 sncast call --url $MAINNET_RPC --contract-address 0x07a80371335839639f32a8faddf52f4cfc35bd06f77cf0c4d054dd349f5ccee9 --function is_paused
 ```
-`Response: true` when paused, `Response: false` when not.
+`Response:     true` when paused, `Response:     false` when not.
 
 ### Recommended first change: prove the 72h path
 

@@ -47,7 +47,7 @@ if (!timelock) fail("Set SOLV_TIMELOCK to the deployed timelock (or pass --dry-r
 if (isPlaceholder(MULTISIG) && !dryRun) fail("Set SOLV_MULTISIG to Solv's multisig (or pass --dry-run).");
 if (values.send && dryRun) fail("--send and --dry-run don't mix.");
 if (values.send && NETWORK !== "sepolia") {
-  fail("On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia rehearsals.");
+  fail("On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia only.");
 }
 const ownerKey = process.env.OWNER_PRIVATE_KEY;
 if (values.send && !ownerKey) fail("--send signs as the current owner: set OWNER_PRIVATE_KEY.");

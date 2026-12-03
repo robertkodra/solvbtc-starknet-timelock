@@ -14,7 +14,7 @@ const MODES = {
   "mainnet-rehearsal": { chain: "mainnet", rehearsal: true },
   sepolia: { chain: "sepolia", rehearsal: true },
 } as const;
-export type Network = keyof typeof MODES;
+type Network = keyof typeof MODES;
 export const NETWORK = (process.env.NETWORK ?? "mainnet") as Network;
 if (!Object.hasOwn(MODES, NETWORK)) {
   throw new Error(`NETWORK must be mainnet, mainnet-rehearsal or sepolia, got ${NETWORK}`);
@@ -112,8 +112,8 @@ export const MODE_BANNER = {
 /** 72 hours, the same as Solv's Ethereum TimelockController. */
 export const MIN_DELAY = 72 * 60 * 60;
 
-/** Stand-in until Solv and LayerZero agree on a multisig. Scripts that send refuse it. */
-export const MULTISIG_PLACEHOLDER = shortString.encodeShortString("SOLV_MULTISIG_PLACEHOLDER");
+/** Stand-in while SOLV_MULTISIG is unset, for dry runs. Scripts that send refuse it. */
+const MULTISIG_PLACEHOLDER = shortString.encodeShortString("SOLV_MULTISIG_PLACEHOLDER");
 export const MULTISIG = process.env.SOLV_MULTISIG ?? MULTISIG_PLACEHOLDER;
 export const TIMELOCK = process.env.SOLV_TIMELOCK;
 

@@ -132,7 +132,7 @@ Pass: `INFO  timelock min delay 600s (rehearsal)`, `PASS  timelock address = dep
 npm run op -- ops/readiness.json
 ```
 Reload the page. Connect the **vault** (Fordefi), sign `op-readiness.json` with action `schedule`, collect the approvals. Re-run the `op` command in T1.
-Pass: `status scheduled, executable from <time>`.
+Pass: `status        scheduled, executable from <time>`.
 
 **8. Pre-flight and simulate the handover.** Runs the safety checks, builds the 7 calls into `migration.json`, and simulates them as the mock owner against live mainnet. Nothing is sent.
 ```bash
@@ -164,7 +164,7 @@ Pass: `Simulation REVERTED:` with `Caller is missing role`, exit code 1.
 npm run op -- ops/examples/raise-ethereum-outbound-limit.json
 ```
 Page: vault, `op-raise-ethereum-outbound-limit.json`, action `schedule`. Re-run `op`.
-Pass: `status scheduled, executable from <T>`. Note `<T>`.
+Pass: `status        scheduled, executable from <T>`. Note `<T>`.
 
 **13. Try to execute early.** Proves the delay is enforced. Immediately, same file, action `execute`, from the vault.
 Pass: Fordefi refuses before sending, because its simulation fails. Record what it shows: `<FORDEFI_EARLY_EXECUTE_MESSAGE>`. The timelock's own reason is `Timelock: expected Ready op`. If it is sent anyway, it must land before `<T>` and revert with that reason.
@@ -176,7 +176,7 @@ npm run pause-calls
 sncast call --url $MAINNET_RPC --contract-address $MIRROR_ADAPTER --function is_paused
 ```
 Pass so far: `PAUSE_MANAGER  held by multisig <VAULT>`. Reload the page, sign `pause.json` from the vault, then re-run the `sncast call`. Sign `unpause.json`, re-run it again.
-Pass: `Response: true` after the pause, `Response: false` after the unpause.
+Pass: `Response:     true` after the pause, `Response:     false` after the unpause.
 
 **15. Execute after the delay.** The vault runs the scheduled change. After `<T>`: page, same file, action `execute`, from the vault.
 ```bash
@@ -184,10 +184,10 @@ Pass: `Response: true` after the pause, `Response: false` after the unpause.
 npm run op -- ops/examples/raise-ethereum-outbound-limit.json
 sncast call --url $MAINNET_RPC --contract-address $MIRROR_ADAPTER --function get_outbound_rate_limit --calldata 30101
 ```
-Pass: `status done`; `limit: 10000000000000000000_u128` (was `5000000000000000000_u128`).
+Pass: `status        done`; `limit: 10000000000000000000_u128` (was `5000000000000000000_u128`).
 
 **16. Cancel the readiness op.** Removes the harmless call from step 7, and shows a scheduled change can be withdrawn. Page: vault, `op-readiness.json`, action `cancel`. Re-run `npm run op -- ops/readiness.json`.
-Pass: `status not scheduled`. Cancel it; don't execute it.
+Pass: `status        not scheduled`. Cancel it; don't execute it.
 
 **17. Final check.** The end state: the timelock holds every seat of the mock, and the vault holds only its timelock roles and pause.
 ```bash

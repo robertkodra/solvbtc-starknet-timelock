@@ -2,9 +2,9 @@
 
 **Private.** It describes how SolvBTC's Starknet admin seats move, before that is public.
 
-This is the runbook for the real handover on Starknet mainnet. It follows the Sepolia rehearsal ([REHEARSAL.md](REHEARSAL.md)) step for step where it can, and says where mainnet differs. You create the multisig, deploy the timelock, and the current owner signs one transaction that moves every admin seat to the timelock. That transaction cannot be repeated or undone: read the whole document before the day, and settle the decisions in section 3 first.
+This is the runbook for the real handover on Starknet mainnet. It follows the mainnet rehearsal against a mock ([REHEARSAL.md](REHEARSAL.md)) step for step where it can, and says where the real run differs. You create the multisig, deploy the timelock, and the current owner signs one transaction that moves every admin seat to the timelock. That transaction cannot be repeated or undone: read the whole document before the day, and settle the decisions in section 3 first.
 
-Wallet: **Ready** (formerly Argent X), the wallet tested in the rehearsal, for both the multisig and the owner account.
+Wallets: the multisig is a **Fordefi** vault, signed through the Fordefi extension, as in the rehearsal. The owner account is signed from the wallet that holds it today: it is an Argent account, so **Ready** (formerly Argent X).
 
 Repo `robertkodra/solvbtc-starknet-timelock`, tag or commit **`<MAINNET_TAG>`** (to be agreed and filled in before the day; see 4.6). Commands run from `scripts/` unless stated.
 
@@ -37,26 +37,29 @@ The contracts involved on mainnet, fixed in [scripts/src/config.ts](scripts/src/
 
 ## 2. What is different from the rehearsal
 
-| | Rehearsal (Sepolia) | Mainnet |
+| | Rehearsal ([REHEARSAL.md](REHEARSAL.md)) | Real handover |
 |---|---|---|
-| Test copy | Deployed in step 2 (`sepolia-mirror`) | None. The real adapter, token and owner are fixed in `config.ts`; `MIRROR_*` are ignored |
-| Delay | 600s via `--min-delay` | 72h (259200s), fixed. `deploy -- --min-delay` is refused: `--min-delay is for testnet rehearsals only.` |
+| `NETWORK` | `mainnet-rehearsal` | `mainnet`. Any `MIRROR_*` variable left in the terminal stops every script: `NETWORK=mainnet, but … is set (left from a rehearsal?). Unset it.` |
+| Adapter, token, owner | A mock, deployed by `npm run mirror`, named by `MIRROR_*` | Solv's, fixed in `config.ts` (section 1) |
+| Owner wallet | Any account Solv holds | The current owner, in Ready |
+| Delay | 600s via `--min-delay` | 72h (259200s), fixed. `deploy -- --min-delay` is refused: `--min-delay is for rehearsals only.` |
 | Delay check | `migration` and `verify` accept any delay | Both require exactly 259200s. `verify` has one more row, so it shows 27 checks where the rehearsal showed 26 |
-| Timelock class | Already declared | Not declared on mainnet yet (checked read-only): `deploy` declares it first, so its simulation shows a `declare` line and the send prints a `Declare tx` |
-| Handover | Page, or `migration --send` | Page (or `sncast` with `migration.toml`). `migration --send` is refused: `On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia rehearsals.` |
-| Signing page | Box 4 says `Network and signer match.` | Box 4 always shows the warning `Mainnet: this transaction is real.`, so `Network and signer match.` never appears (see 5.0) |
+| Timelock | Its own address (it commits to the 600s delay) | The 72h address for the vault, printed by the rehearsal's `deploy` as `Real 72h address` |
+| Timelock class | Declared by the rehearsal's `deploy` | Already declared if the rehearsal ran: no `declare` line, no `Declare tx`. Otherwise `deploy` declares it first |
+| Handover | Page (`migration.json`) | Page (`migration.json`) or `sncast` with `migration.toml`. `migration --send` is refused: `On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia rehearsals.` |
+| Signing page | Amber banner `Network: mainnet-rehearsal`; box 4 `Mainnet rehearsal: …` | Red banner `Network: mainnet`; box 4 `Mainnet: this transaction is real.` (see 5.0). It refuses files built for another `NETWORK`, so rehearsal files can't be signed here |
 | Waiting | ~10 minutes | 72h or more for every change through the timelock |
-| Attempts | Repeatable with a new mirror | One shot. The owner gives up its seats in the same transaction that hands them over |
+| Attempts | Repeatable with a new mock | One shot. The owner gives up its seats in the same transaction that hands them over |
 
 ## 3. Decisions to settle before the day
 
-This document assumes the code as it is today, at `<MAINNET_TAG>`. Any change to the contract means a new class hash, new tests, a new build to review and a new Sepolia rehearsal before mainnet. Changes to the scripts alone mean re-running the tests and at least the read-only steps of the rehearsal.
+This document assumes the code as it is today, at `<MAINNET_TAG>`. Any change to the contract means a new class hash, new tests, a new build to review and a new rehearsal before mainnet. Changes to the scripts alone mean re-running the tests and at least the read-only steps of the rehearsal.
 
 Each point below must be decided before the handover, because after it the only way to change anything is a 72h operation scheduled by the multisig, and some of these cannot be added later at all.
 
 ### 3.1 External audit
 
-**What:** the timelock contract, the scripts that build the handover, and this procedure have been reviewed internally and tested (unit tests, mainnet-fork tests, a full Sepolia rehearsal), but not audited externally. Solv considers an audit mandatory; none has happened.
+**What:** the timelock contract, the scripts that build the handover, and this procedure have been reviewed internally and tested (unit tests, mainnet-fork tests, rehearsals against a mock), but not audited externally. Solv considers an audit mandatory; none has happened.
 
 **Why it matters:** the handover is irreversible and gives the timelock every admin seat. A flaw in the contract's configuration, the 7 calls, or the address check would be permanent.
 
@@ -76,24 +79,32 @@ Each point below must be decided before the handover, because after it the only 
 
 **Why it matters:** the multisig is a single point of failure in both directions.
 - If it is compromised, nobody else can cancel what it schedules, and its changes go through after 72h.
-- If it is lost (signers lose keys, threshold no longer reachable), or it renounces its proposer role, nobody can ever schedule anything again. Every seat (adapter owner, admin, LayerZero delegate, token governance) is then locked permanently: no rate-limit changes, no DVN changes, no upgrades, no way back.
+- If it is lost (its approval policy can no longer be met, or access to Fordefi is lost), or it renounces its proposer role, nobody can ever schedule anything again. Every seat (adapter owner, admin, LayerZero delegate, token governance) is then locked permanently: no rate-limit changes, no DVN changes, no upgrades, no way back.
 
-**Why before:** roles can be added after the handover only through a 72h operation that the multisig itself schedules, so this is possible later only while the multisig works. The scripts as they are deploy the timelock with the multisig as sole proposer and executor (the address commits to that, see step 4), and the handover grants the pause role to the multisig only. Granting extra roles at deploy time changes the constructor arguments, the address, and the checks in `deploy`, `migration` and `verify`: a script change. Granting them in the handover changes the 7 calls: also a script change. Either way, rehearse it on Sepolia first. If the decision is to add roles after the handover, put that operation first in section 7, and schedule it the same day.
+**Why before:** roles can be added after the handover only through a 72h operation that the multisig itself schedules, so this is possible later only while the multisig works. The scripts as they are deploy the timelock with the multisig as sole proposer and executor (the address commits to that, see step 4), and the handover grants the pause role to the multisig only. Granting extra roles at deploy time changes the constructor arguments, the address, and the checks in `deploy`, `migration` and `verify`: a script change. Granting them in the handover changes the 7 calls: also a script change. Either way, rehearse it first. If the decision is to add roles after the handover, put that operation first in section 7, and schedule it the same day.
 
-Decision record: audit `<DECISION_3_1>`; delay floor `<DECISION_3_2>`; extra canceller, pauser or proposer `<DECISION_3_3>`.
+### 3.4 The multisig is a Fordefi vault
+
+**What:** on chain, a Fordefi Starknet vault is one ordinary account contract (ArgentAccount 0.4.0) with a single Stark key, held by Fordefi's MPC, and no guardian. Its approval threshold is Fordefi's policy, enforced off-chain by Fordefi before the key signs. An on-chain multisig account instead checks its signers and threshold in the contract itself.
+
+**Why it matters:** to the timelock and to these scripts the vault is one address. Who can schedule, cancel, execute and pause depends on the Fordefi policy and on Fordefi's custody of the key, not on anything the chain enforces or anyone can read on chain.
+
+**Why before:** the timelock's roles and its address commit to the vault's address (step 4); moving them to another multisig later is a 72h operation (section 7). Solv to confirm that this meets its audit and legal requirements.
+
+Decision record: audit `<DECISION_3_1>`; delay floor `<DECISION_3_2>`; extra canceller, pauser or proposer `<DECISION_3_3>`; Fordefi vault as the multisig `<DECISION_3_4>`.
 
 ## 4. What to prepare in the days before
 
-### 4.1 The mainnet multisig
+### 4.1 The mainnet multisig: a Fordefi vault
 
-- A Ready multisig on Starknet mainnet: `<SOLV_MAINNET_MULTISIG>`, threshold `<THRESHOLD>` of `<SIGNER_COUNT>` signers (`<SIGNERS>`).
-- Deployed on-chain (Ready usually deploys it with its first transaction). `deploy` and `migration` refuse an address with no contract.
+- A Fordefi Starknet vault on mainnet: `<SOLV_MAINNET_MULTISIG>`, approval policy `<POLICY>` (`<THRESHOLD>` of `<APPROVER_COUNT>` approvers: `<APPROVERS>`). See 3.4.
+- Activated (deployed) on-chain and funded. `deploy` and `migration` refuse an address with no contract.
 - Not the owner account. `migration` refuses `SOLV_MULTISIG is the current owner`.
-- **Every signer proven:** a test transaction from the multisig (for example sending a small amount of STRK to itself or another account) that each signer confirms in turn, so each signer's wallet, device and confirmation flow is known to work. Then one that reaches the threshold and is executed.
-- STRK on the multisig for about 4 transactions (readiness schedule and cancel; schedule and execute of the first operation in section 7) and for later operations.
-- The threshold is one the signers can always reach. Above the number of signers who can still sign, the multisig freezes, and with it the timelock and every seat (see 3.3).
+- **Every approver proven:** the rehearsal ran through this policy; if the policy or the approvers changed since, send a test transaction from the vault (for example a small amount of STRK to itself) that each approver approves in turn.
+- STRK on the vault for about 4 transactions (readiness schedule and cancel; schedule and execute of the first operation in section 7) and for later operations.
+- The policy is one the approvers can always meet. If it can't be met, the vault can't sign, and with it the timelock and every seat are frozen (see 3.3).
 
-The timelock address follows from this multisig address, so fix the multisig before anything else and do not change it afterwards.
+The timelock address follows from this vault's address, so fix the vault before anything else and do not change it afterwards. The rehearsal may use the same vault: its timelock has another address.
 
 ### 4.2 The owner account in Ready
 
@@ -103,7 +114,7 @@ The timelock address follows from this multisig address, so fix the multisig bef
 
 ### 4.3 A deployer account
 
-- Any deployed mainnet account whose private key you can put in an environment variable. `npm run deploy` needs the key even to simulate. It declares the timelock class and deploys the timelock; it gets no rights on the timelock (step 5 checks it).
+- Any deployed mainnet account whose private key you can put in an environment variable. `npm run deploy` needs the key even to simulate. It declares the timelock class if the rehearsal hasn't, and deploys the timelock; it gets no rights on the timelock (step 5 checks it).
 - STRK for the declare and the deploy. The simulation in step 4 prints the fee.
 - The key stays on your machine: type it with `read -rs` (step 2), unset it after step 5. Never paste it into a file, a chat or the page. It must not be the owner or the multisig.
 
@@ -132,15 +143,15 @@ Record what changed and the transactions in section 8. Then check again that the
 | Scarb | 2.21.0 (another version gives another class hash, and `deploy` refuses it) |
 | Starknet Foundry (`sncast`) | 0.64.1 |
 | Node | 22 or later |
-| Browser | Ready extension holding the owner account and the multisig, on mainnet |
+| Browser | Fordefi extension (the vault) and Ready (the owner account), on mainnet |
 
-Code: tag or commit `<MAINNET_TAG>`, agreed between us and you before the day. Both sides check that the commit hash the tag points to is the same. Use a **fresh clone** in a new folder, not the rehearsal checkout: its `scripts/out/` holds Sepolia files that the signing page would list.
+Code: tag or commit `<MAINNET_TAG>`, agreed between us and you before the day. Both sides check that the commit hash the tag points to is the same. Use a **fresh clone** in a new folder, not the rehearsal checkout: its `scripts/out/` holds the rehearsal's files. The page refuses them on mainnet (they were built for `mainnet-rehearsal`), but it would still list them.
 
 ### 4.7 People and timing
 
-- Who runs T1 and T2: `<OPERATOR>`. Who holds the owner account: `<OWNER_HOLDER>`. Multisig signers available on the day: `<SIGNERS_ON_CALL>`.
+- Who runs T1 and T2: `<OPERATOR>`. Who holds the owner account: `<OWNER_HOLDER>`. Vault approvers available on the day: `<APPROVERS_ON_CALL>`.
 - Day of the handover: `<DATE_UTC>`. We are on the call.
-- The readiness op (step 7) only needs to be scheduled, not executable, so the handover can follow within minutes. Plan steps 1 to 8 on the day before and steps 8 to 15 on the day. New terminals on the day need the exports again, in T1 and T2, from the same `scripts/` folder: the `# T1 and T2` block of step 2 and `SOLV_TIMELOCK` from step 6 (not the deployer key, which is no longer needed).
+- The readiness op (step 7) only needs to be scheduled, not executable, so the handover can follow within minutes. Plan steps 1 to 8 on the day before and steps 8 to 15 on the day. Use new terminals, not the rehearsal's: they hold `MIRROR_*`, which stops every script on mainnet. New terminals on the day need the exports again, in T1 and T2, from the same `scripts/` folder: the `# T1 and T2` block of step 2 and `SOLV_TIMELOCK` from step 6 (not the deployer key, which is no longer needed).
 
 ## 5. Steps
 
@@ -150,13 +161,13 @@ Use two terminals in `scripts/`: **T1** for every script, **T2** only for the si
 
 What the page shows on mainnet:
 - The banner at the top says `Network: mainnet`, in red, followed by the addresses it knows: `adapter`, `token`, `endpoint`, `owner`, and, once exported, `timelock` and `multisig`. Check them against section 1 and section 8. If `timelock` or `multisig` is missing, T2 lacks that export: stop, export, restart.
-- Box 4 always shows the warning `Mainnet: this transaction is real.`. On mainnet, that warning alone is the pass: it means the network and the signer match. Any other line in box 4 means stop. For example `The connected account isn't the multisig (…). The transaction will most likely fail.` or `The wallet is on sepolia, but this page is set up for mainnet.` (which also disables the button).
-- **Sign with wallet** opens a browser confirmation, `Ask the wallet to sign this?`, with a line starting `MAINNET:` that names the file, the action, the number of calls and the account. Then Ready shows the transaction: check the contract and function names there too.
-- After the wallet accepts it, the page shows `Submitted to the wallet.` and a Voyager link to the transaction.
+- Box 4 always shows the warning `Mainnet: this transaction is real.`. On mainnet, that warning alone is the pass: it means the network, the file and the signer match. Any other line in box 4 means stop. For example `The connected account isn't the multisig (…). The transaction will most likely fail.`, `The wallet is on sepolia, but this page is set up for mainnet.` or `This file was built for NETWORK=mainnet-rehearsal, but this page is set up for mainnet.` (the last two also disable the button).
+- **Sign with wallet** opens a browser confirmation, `Ask the wallet to sign this?`, with a line starting `MAINNET:` that names the file, the action, the number of calls and the account. Then the wallet shows the transaction: check the contract and function names there too.
+- After the wallet accepts it, the page shows `Submitted to the wallet.` and a Voyager link to the transaction, or says the wallet returned no transaction hash.
 
-To sign: connect the wallet, click the file, pick the action, check box 4 as above, click **Sign with wallet**, confirm, approve in the wallet. For the multisig: one signer submits through the page, other signers confirm in Ready up to the threshold, then one clicks the wallet's own **Execute** to send it. That button sends whatever action was signed (`schedule`, `execute` or `cancel`). It is not the timelock's `execute` action.
+To sign: connect the wallet, click the file, pick the action, check box 4 as above, click **Sign with wallet**, confirm, approve in the wallet. From the vault, the Fordefi extension takes the transaction and the vault's approval policy decides who else approves before Fordefi sends it, as recorded in the rehearsal: `<FORDEFI_FLOW>`. Fordefi simulates a transaction before signing and refuses one that would fail.
 
-To switch account: **Disconnect** on the page (it only forgets the account), select the other account in Ready, **Connect** again.
+To switch account: **Disconnect** on the page (it only forgets the account), select the other account in the wallet, **Connect** again.
 
 ### Step 1. Install and build
 
@@ -223,10 +234,10 @@ Pass, in this order:
 - `Min delay        259200s (72h)`
 - `Multisig         <SOLV_MAINNET_MULTISIG> (proposer, canceller, executor)`
 - `Timelock address <TIMELOCK>`: note it.
-- `Simulated        declare ok, fee ~… STRK` and `Simulated        deploy  ok, fee ~… STRK`
+- `Simulated        deploy  ok, fee ~… STRK`, preceded by `Simulated        declare ok, fee ~… STRK` only if the class isn't declared yet (the rehearsal declares it)
 - `Simulation only (~… STRK). Re-run with --send to broadcast.`
 
-If someone has already declared the class, there is no `declare` line. If the address already holds the timelock (anyone can deploy the identical one, see below), you get `Already deployed with this configuration.` and the checks of step 5 instead: that is the same contract. Run the `unset` line of step 5, then continue at step 6.
+The rehearsal declared the class, so normally there is no `declare` line. If the address already holds the timelock (anyone can deploy the identical one, see below), you get `Already deployed with this configuration.` and the checks of step 5 instead: that is the same contract. Run the `unset` line of step 5, then continue at step 6.
 
 **Why the address is known in advance.** The timelock is deployed through the Universal Deployer with the fixed salt `SOLV_TIMELOCK` and no deployer in the address. So its address follows from three things only: the class hash (the reviewed build), the multisig, and the 72h delay. Anyone who deploys it with the same three gets the same address and the same configuration; a different multisig or delay gives a different address. `migration` and `verify` recompute it instead of trusting `SOLV_TIMELOCK`.
 
@@ -239,13 +250,13 @@ Pass: the printed address equals `Timelock address` above, on both sides (leadin
 
 ### Step 5. Deploy the timelock
 
-Declares the class and deploys the timelock, with the multisig as proposer, canceller and executor and the timelock as its own admin. The deployer gets no rights.
+Deploys the timelock (and declares the class first if it isn't yet), with the multisig as proposer, canceller and executor and the timelock as its own admin. The deployer gets no rights.
 ```bash
 # T1
 npm run deploy -- --send
 unset DEPLOYER_PRIVATE_KEY DEPLOYER_ADDRESS
 ```
-Pass: `Declare tx` and `Deploy tx` lines, then `Checks` with all six `true` (`minDelay`, `proposer`, `canceller`, `executor`, `selfAdmin`, `deployerHasNoAdmin`), then `Timelock at <TIMELOCK>. Saved to scripts/out/deployment-mainnet.json`, the same address as step 4. Record both transactions.
+Pass: a `Deploy tx` line (after a `Declare tx` line only if the class wasn't declared), then `Checks` with all six `true` (`minDelay`, `proposer`, `canceller`, `executor`, `selfAdmin`, `deployerHasNoAdmin`), then `Timelock at <TIMELOCK>. Saved to scripts/out/deployment-mainnet.json`, the same address as step 4. Record the transactions.
 
 ### Step 6. Confirm the timelock and its address
 
@@ -266,7 +277,7 @@ Also open the timelock on Voyager and check its class hash is `0x072cadf4…6939
 
 ### Step 7. The multisig schedules the readiness op
 
-A harmless call (the timelock reading its own delay) that proves the multisig's signers, the wallet and the page can operate the timelock before anything irreversible happens. `migration` refuses to continue until it is pending.
+A harmless call (the timelock reading its own delay) that proves the vault's approvers, the Fordefi extension and the page can operate the timelock before anything irreversible happens. `migration` refuses to continue until it is pending.
 ```bash
 # T1
 npm run op -- ops/readiness.json
@@ -276,7 +287,7 @@ Pass so far: `delay         259200s (72h)` and `status        not scheduled`.
 # T2: needs every export above (steps 2 and 6). Leave it running until the end
 npm run sign
 ```
-Open `http://localhost:5174`. The banner must say `Network: mainnet` and list the multisig and the timelock (5.0). Connect the **multisig**, pick `op-readiness.json`, action `schedule`. Box 4 shows only `Mainnet: this transaction is real.`. Sign; signers confirm up to the threshold; one clicks Ready's **Execute**. Then:
+Open `http://localhost:5174`. The banner must say `Network: mainnet` and list the multisig and the timelock (5.0). Connect the **vault** (Fordefi), pick `op-readiness.json`, action `schedule`. Box 4 shows only `Mainnet: this transaction is real.`. Sign; collect the policy's approvals in Fordefi. Then:
 ```bash
 # T1
 npm run op -- ops/readiness.json
@@ -318,7 +329,8 @@ Read through together on the call, right before step 10. Any "no" stops the hand
 
 - [ ] Section 3 decisions recorded; the audit status is what Solv requires for going ahead.
 - [ ] The code is `<MAINNET_TAG>`; `git rev-parse HEAD` matches on both sides.
-- [ ] Multisig address, threshold and signers as in 4.1; every signer proven.
+- [ ] Vault address and approval policy as in 4.1; every approver proven (rehearsal or test transaction).
+- [ ] 3.4 confirmed: the Fordefi vault as multisig meets Solv's audit and legal requirements.
 - [ ] Timelock address computed independently by both sides (step 4) and equal to the deployed one.
 - [ ] Step 6: `27/27 checks passed`.
 - [ ] Step 7: readiness op `scheduled`.
@@ -335,7 +347,7 @@ Pass: every box ticked. Record the time in section 8.
 
 The one transaction that moves every seat from the owner to the timelock and gives the multisig the pause role. All 7 calls succeed or none do.
 
-Reload the page. **Disconnect** if the multisig is connected, select the **owner** in Ready, **Connect**. Click `migration.json`. Check:
+Reload the page. **Disconnect** if the vault is connected, select the **owner** in Ready, **Connect**. Click `migration.json`. Check:
 - Box 3: `Handover multicall`, `7 calls in one transaction:`, in the order of step 8, with `timelock`, `multisig` and `owner` shown next to their addresses.
 - Box 4: only `Mainnet: this transaction is real.`
 - The confirmation's second line: `MAINNET: Handover multicall, sign, 7 calls, from 0x…` with the owner's address.
@@ -378,7 +390,7 @@ Pass: `Paused now     no` and `PAUSE_MANAGER  held by multisig <SOLV_MAINNET_MUL
 
 Removes the harmless call from step 7, and proves the multisig can withdraw a scheduled change.
 
-Page: **Disconnect**, select the **multisig** in Ready, **Connect**, pick `op-readiness.json`, action `cancel`. Box 4 shows only `Mainnet: this transaction is real.`. Sign; signers confirm; one clicks Ready's **Execute**. Then:
+Page: **Disconnect**, connect the **vault** (Fordefi), pick `op-readiness.json`, action `cancel`. Box 4 shows only `Mainnet: this transaction is real.`. Sign; collect the approvals in Fordefi. Then:
 ```bash
 # T1
 npm run op -- ops/readiness.json
@@ -404,9 +416,10 @@ Nothing has moved. Stop, fix, and repeat from the step named.
 |---|---|---|
 | `Set DEPLOYER_ADDRESS and DEPLOYER_PRIVATE_KEY.` | T1 lacks the deployer variables | Step 2 in T1 |
 | `Set SOLV_MULTISIG to the agreed multisig.` | `SOLV_MULTISIG` not exported | Step 2 |
-| `No contract deployed at SOLV_MULTISIG …` | Wrong address, or the multisig is not deployed yet | Check the address; deploy the multisig from Ready |
+| `NETWORK=mainnet, but MIRROR_… is set (left from a rehearsal?). Unset it.` | The terminal still holds the rehearsal's exports | Open new terminals, or `unset` the variables it names |
+| `No contract deployed at SOLV_MULTISIG …` | Wrong address, or the vault is not activated yet | Check the address; activate the vault in Fordefi |
 | `Built class hash … != reviewed …` | Wrong Scarb version or changed sources | Step 1: Scarb 2.21.0, clean checkout of `<MAINNET_TAG>` |
-| `--min-delay is for testnet rehearsals only.` | `--min-delay` on mainnet | Drop it; mainnet is always 72h |
+| `--min-delay is for rehearsals only.` | `--min-delay` on mainnet | Drop it; mainnet is always 72h |
 | `Address taken by another class (…)` | Something else sits at the timelock address | Stop and contact us |
 | `Simulation reverted:` in `deploy`, or an RPC error about fees or balance | The declare or deploy would fail as simulated | Check the deployer is deployed and holds STRK; otherwise stop and send us the output |
 | `Set SOLV_TIMELOCK to the deployed timelock (or pass --dry-run).` | T1 lacks `SOLV_TIMELOCK` | Step 6 |
@@ -414,12 +427,13 @@ Nothing has moved. Stop, fix, and repeat from the step named.
 | `Pre-flight check failed:` `min delay is …, expected 259200` / `SOLV_TIMELOCK is not the timelock deployed for this multisig and delay (expected …)` | The timelock or the multisig variable does not match | Check `SOLV_MULTISIG` and `SOLV_TIMELOCK` against section 8; do not sign anything |
 | `Pre-flight check failed:` `multisig lacks …` / `timelock is not its own admin` | The timelock's roles changed since deployment | Stop and contact us |
 | `Pre-flight check failed:` `SOLV_MULTISIG is the current owner` | The multisig variable is the owner | Fix `SOLV_MULTISIG` |
-| `Pre-flight check failed:` `readiness op … is not pending: the multisig must schedule ops/readiness.json first` | Step 7 not done, not confirmed up to the threshold, or already cancelled or executed | Do step 7 and collect all confirmations. If `op` says `status done`, tell us |
+| `Pre-flight check failed:` `readiness op … is not pending: the multisig must schedule ops/readiness.json first` | Step 7 not done, not yet approved and sent by Fordefi, or already cancelled or executed | Do step 7 and collect the approvals. If `op` says `status done`, tell us |
 | `Simulation REVERTED:` in step 8 | The owner no longer holds a seat, or the setup changed | Run step 3; stop and contact us |
 | `… serves SN_SEPOLIA, but NETWORK is mainnet.` | `STARKNET_RPC_URL` points to Sepolia | Unset it or point it to a mainnet RPC |
-| Page banner says `Network: sepolia`, or lacks `timelock`/`multisig` | T2 lacks the exports | Export in T2, restart `npm run sign` |
-| Box 4: `The connected account isn't the owner (…)` / `… isn't the multisig (…)`, or `The wallet's selected account changed to …` | Wrong account selected in Ready | **Disconnect**, select the right account, **Connect** |
-| Box 4: `The wallet is on sepolia, but this page is set up for mainnet.` | Ready is on Sepolia | Switch Ready to mainnet, reconnect |
+| Page banner says `Network: mainnet-rehearsal` or `Network: sepolia`, or lacks `timelock`/`multisig` | T2 holds the wrong exports | Use a new T2 with the exports of steps 2 and 6, restart `npm run sign` |
+| Box 4: `This file was built for NETWORK=…, but this page is set up for mainnet.` | The file came from a rehearsal or another terminal | Rebuild it in T1 (step 7 or 8) |
+| Box 4: `The connected account isn't the owner (…)` / `… isn't the multisig (…)`, or `The wallet's selected account changed to …` | Wrong account or wallet connected | **Disconnect**, select the right account, **Connect** |
+| Box 4: `The wallet is on sepolia, but this page is set up for mainnet.` | The wallet is on Sepolia | Switch it to mainnet, reconnect |
 | `Wallet error: An error occurred (UNKNOWN_ERROR)` | The account selected in Ready differs from the page's | Disconnect, select, connect, sign again |
 | `npm run sign` fails with `EADDRINUSE` | Port in use (often the rehearsal's page) | Stop the other page, or `export SIGN_PORT=5175` and open that port |
 
@@ -443,8 +457,8 @@ Every seat is in the timelock. Only the multisig can act, and only through 72h o
 | An unexpected `CallScheduled` on the timelock | Find the operation id in the event. If it is not one the multisig intended, the multisig cancels it (`cancel` action of its `op-*.json`, or a `cancel(<id>)` call) before it becomes executable. If the multisig itself may be compromised, pause, and see 3.3 |
 | A change scheduled with a mistake | Cancel it, fix the spec, schedule again (a new 72h) |
 | `verify --expect after` shows a FAIL | Stop and contact us. After a deliberate delay or multisig change, the address row (and the delay row) are expected to FAIL; see section 7 |
-| A signer loses their key | Replace the signer in Ready while the threshold can still be reached (section 7). Do it at once |
-| The multisig can no longer reach its threshold | Nothing can be scheduled, cancelled or paused again, and every seat is locked permanently. This is why 3.3 matters |
+| An approver loses access to Fordefi | Replace the approver in the vault's policy, in Fordefi, while the policy can still be met (section 7). Do it at once |
+| The vault can no longer sign (policy can't be met, or Fordefi access lost) | Nothing can be scheduled, cancelled or paused again, and every seat is locked permanently. This is why 3.3 and 3.4 matter |
 | Wrong state that a change would fix, but the change is urgent | There is no faster path than 72h, by design. Pause if users are at risk, then schedule the fix |
 
 ## 7. After the handover
@@ -460,9 +474,9 @@ Every change to the adapter, the endpoint configuration, the token's governance 
    npm run op -- <spec.json>
    ```
    It prints the operation id, `delay         259200s (72h)` and the status, and writes `scripts/out/op-<name>.json`.
-3. **Schedule:** page, multisig, `op-<name>.json`, action `schedule`. The page shows under "What the timelock will run once the delay has passed" the calls themselves: check them. Signers confirm up to the threshold, one clicks Ready's **Execute**. Re-run `op`: `status        scheduled, executable from <T>`.
+3. **Schedule:** page, vault, `op-<name>.json`, action `schedule`. The page shows under "What the timelock will run once the delay has passed" the calls themselves: check them. Collect the approvals in Fordefi. Re-run `op`: `status        scheduled, executable from <T>`.
 4. **Wait** at least 72h. Monitoring sees the `CallScheduled` event; this is the window for anyone to object and the multisig to cancel.
-5. **Execute:** after `<T>`, same file, action `execute`. Before `<T>`, Ready refuses before sending, with `argent/multicall-failed` wrapping `Timelock: expected Ready op` (as seen in the rehearsal). Re-run `op`: `status        done`.
+5. **Execute:** after `<T>`, same file, action `execute`. Before `<T>`, Fordefi's simulation fails (`Timelock: expected Ready op`) and Fordefi refuses before sending; what it shows was recorded in the rehearsal: `<FORDEFI_EARLY_EXECUTE_MESSAGE>`. Re-run `op`: `status        done`.
 
 ### Cancel
 
@@ -487,16 +501,44 @@ Before the first real change, run a harmless one end to end on mainnet, so the m
   "calls": [{ "to": "timelock", "entrypoint": "get_min_delay", "args": {} }]
 }
 ```
-Save it as `scripts/ops/first-op.json`, then `npm run op -- ops/first-op.json`, schedule, try `execute` once early (Ready must refuse), and execute after `<T>`. Pass: `status        done`, and `npm run verify -- --expect after` still `27/27`. If section 3.3 decided to add roles after the handover, that operation comes first instead, and serves the same purpose.
+Save it as `scripts/ops/first-op.json`, then `npm run op -- ops/first-op.json`, schedule, try `execute` once early (Fordefi must refuse), and execute after `<T>`. Pass: `status        done`, and `npm run verify -- --expect after` still `27/27`. If section 3.3 decided to add roles after the handover, that operation comes first instead, and serves the same purpose.
 
 ### Other changes
 
-For **changing the delay** and **replacing or adding a multisig**, use the specs in the "Changing the setup" section of [REHEARSAL.md](REHEARSAL.md) ("After the handover"); they are the same on mainnet. Multisig signers and threshold are changed in Ready, without the timelock, as described there.
+Same flow: save the spec in `scripts/ops/`, `npm run op -- <file>`, schedule, wait 72h, execute.
+
+**Change the delay.** The timelock calls its own `update_delay`. The change itself waits the current delay. Ops already scheduled keep their time; later ones need the new delay.
+```json
+{
+  "description": "Change the timelock's minimum delay to 96h",
+  "calls": [{ "to": "timelock", "entrypoint": "update_delay", "args": { "new_delay": 345600 } }]
+}
+```
+
+**Replace or add a multisig.** One batch: grant the new multisig proposer, canceller and executor on the timelock and the pause role on the adapter, then revoke the old one's. The old multisig schedules and executes it. To add rather than replace, drop the four `revoke_role` calls. Replace both placeholders with full addresses.
+```json
+{
+  "description": "Replace the multisig: grant the new one its roles, then revoke the old one's",
+  "calls": [
+    { "to": "timelock", "entrypoint": "grant_role", "args": { "role": "0x9aa5aeb3702cfd50b6b62bc4532604938f21248a27a1d5ca736082b6819cc1", "account": "<NEW_MULTISIG>" } },
+    { "to": "timelock", "entrypoint": "grant_role", "args": { "role": "0x1643c72710c63c0180259aba6b2d05451e3591a24e58b62239378085726f783", "account": "<NEW_MULTISIG>" } },
+    { "to": "timelock", "entrypoint": "grant_role", "args": { "role": "0xaa0f3194971a2a116679f7c2090f6939c8d4e01a2a8d7e41d55e5351469e63", "account": "<NEW_MULTISIG>" } },
+    { "to": "adapter", "entrypoint": "grant_role", "args": { "role": "0x50415553455f4d414e414745525f524f4c45", "account": "<NEW_MULTISIG>" } },
+    { "to": "adapter", "entrypoint": "revoke_role", "args": { "role": "0x50415553455f4d414e414745525f524f4c45", "account": "<OLD_MULTISIG>" } },
+    { "to": "timelock", "entrypoint": "revoke_role", "args": { "role": "0x9aa5aeb3702cfd50b6b62bc4532604938f21248a27a1d5ca736082b6819cc1", "account": "<OLD_MULTISIG>" } },
+    { "to": "timelock", "entrypoint": "revoke_role", "args": { "role": "0x1643c72710c63c0180259aba6b2d05451e3591a24e58b62239378085726f783", "account": "<OLD_MULTISIG>" } },
+    { "to": "timelock", "entrypoint": "revoke_role", "args": { "role": "0xaa0f3194971a2a116679f7c2090f6939c8d4e01a2a8d7e41d55e5351469e63", "account": "<OLD_MULTISIG>" } }
+  ]
+}
+```
+Roles, in order: `PROPOSER_ROLE`, `CANCELLER_ROLE`, `EXECUTOR_ROLE` (timelock), `PAUSE_MANAGER_ROLE` (adapter).
+
+**Approvers and policy.** Changed in Fordefi, without the timelock and without an on-chain transaction: the timelock roles belong to the vault's address, which doesn't change.
 
 Warnings that apply on mainnet:
 - **Delay.** `update_delay` waits the current 72h itself. `0` removes the protection entirely; anything below 72h breaks what Solv asked for in 3.2, and `migration` and `verify` will report it. A very large value makes every later change, including undoing it, wait that long.
-- **Multisig swap.** If the new address is wrong or not a working multisig, nobody can use the timelock again, permanently. Check it is deployed and its signers can sign (4.1) before scheduling. Never revoke without granting in the same batch. Afterwards `verify` FAILs `timelock address = deployed for multisig` (it records the multisig and delay at deployment): expected. Export the new `SOLV_MULTISIG` everywhere, and restart the page.
-- **Threshold.** A threshold above the number of signers who can still sign freezes the multisig, and with it the timelock and every seat.
+- **Multisig swap.** If the new address is wrong or not a working multisig, nobody can use the timelock again, permanently. Check it is deployed and can sign (4.1) before scheduling. Never revoke without granting in the same batch. Afterwards `verify` FAILs `timelock address = deployed for multisig` (it records the multisig and delay at deployment): expected. Export the new `SOLV_MULTISIG` everywhere, and restart the page.
+- **Policy.** A Fordefi policy the approvers can no longer meet freezes the vault, and with it the timelock and every seat.
 - **Never** grant `RATE_LIMITER_MANAGER_ROLE`, `FEE_MANAGER_ROLE` or `UPGRADE_MANAGER_ROLE` on the adapter, or token upgrade governor, to anyone but the timelock: the holder could act without the delay (the token's own upgrade delay is 0). `verify` checks the owner and the multisig for these.
 - **Never** grant `EXECUTOR_ROLE` to the zero address (it would let anyone execute) or renounce the multisig's proposer role (see 3.3).
 
@@ -511,7 +553,7 @@ Voyager links: `https://voyager.online/tx/<hash>` and `https://voyager.online/co
 | Token | `0x0593e034dda23eea82d2ba9a30960ed42cf4a01502cc2351dc9b9881f9931a68` |
 | Endpoint | `0x0524e065abff21d225fb7b28f26ec2f48314ace6094bc085f0a7cf1dc2660f68` |
 | Old owner | `0x0371d2d9fa835079a8c0b2179b7cdd575e67f6255655b0911856372e347847c` |
-| Multisig (threshold, signers) | `____` (`__` of `__`) |
+| Multisig: Fordefi vault (policy) | `____` (`__` of `__` approvers) |
 | Deployer | `____` |
 | Timelock, computed by Solv (step 4) | `____` |
 | Timelock, computed by us (step 4) | `____` |
@@ -536,4 +578,4 @@ Voyager links: `https://voyager.online/tx/<hash>` and `https://voyager.online/co
 | 7 | First operation scheduled | Executable from ___ | | |
 | 7 | First operation executed | `done`; verify 27/27 | | |
 
-Wallet notes:
+Wallet notes (Fordefi and Ready):

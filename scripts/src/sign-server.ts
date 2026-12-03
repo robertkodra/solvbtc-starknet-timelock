@@ -1,15 +1,32 @@
 // Serves the signing page on localhost. It shows the calls in a scripts/out/*.json file (the
-// handover multicall, an operation's schedule / execute / cancel, or the multisig's pause or
-// unpause) and asks a browser wallet to sign them. No key ever reaches the page or this
-// process: the wallet signs.
+// mock's deployment, the handover multicall, an operation's schedule / execute / cancel, or the
+// multisig's pause or unpause) and asks a browser wallet to sign them. No key ever reaches the
+// page or this process: the wallet signs.
 //
-//   NETWORK=sepolia SOLV_MULTISIG=0x... SOLV_TIMELOCK=0x... npm run sign   → http://localhost:5174
+//   NETWORK=mainnet-rehearsal MIRROR_...=0x... SOLV_MULTISIG=0x... SOLV_TIMELOCK=0x... npm run sign
+//     → http://localhost:5174
 //
-// The network and known addresses come from config.ts and the same environment variables as
-// the other scripts; the page refuses to send if the wallet is on a different network.
+// The mode and known addresses come from config.ts and the same environment variables as the
+// other scripts. The page refuses to send if the wallet is on another chain, or the file was
+// built for another NETWORK.
 import fs from "node:fs";
 import http from "node:http";
-import { ADAPTER, CHAIN_ID, CURRENT_OWNER, ENDPOINT, MULTISIG, NETWORK, TIMELOCK, TOKEN, isPlaceholder } from "./config.js";
+import {
+  ADAPTER,
+  CHAIN,
+  CHAIN_ID,
+  CURRENT_OWNER,
+  ENDPOINT,
+  MODE_BANNER,
+  MULTISIG,
+  NETWORK,
+  REHEARSAL,
+  SOLV_MAINNET,
+  TIMELOCK,
+  TOKEN,
+  isPlaceholder,
+} from "./config.js";
+import "./chain.js"; // checks the RPC's chain, and that a rehearsal isn't given the real timelock
 
 const PORT = Number(process.env.SIGN_PORT ?? 5174);
 const PAGE_DIR = new URL("../sign/", import.meta.url);
@@ -22,7 +39,12 @@ const PAGE_FILES: Record<string, [file: string, type: string]> = {
 
 const config = {
   network: NETWORK,
+  chain: CHAIN,
   chainId: CHAIN_ID,
+  rehearsal: REHEARSAL,
+  banner: MODE_BANNER,
+  // A mainnet rehearsal must never sign a call to Solv's real contracts: the page blocks them.
+  solv: NETWORK === "mainnet-rehearsal" ? SOLV_MAINNET : null,
   addresses: {
     adapter: ADAPTER,
     token: TOKEN,
@@ -61,7 +83,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Signing page for ${NETWORK}: http://localhost:${PORT}`);
+  console.log(`Signing page for ${NETWORK} (${CHAIN}): http://localhost:${PORT}`);
   console.log(`Files from scripts/out/: ${outFiles().join(", ") || "none yet"}`);
   console.log("Ctrl+C to stop.");
 });

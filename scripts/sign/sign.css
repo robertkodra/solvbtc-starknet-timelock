@@ -63,6 +63,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .banner { padding: 8px 12px; border-radius: 6px; background: var(--ok-bg); color: var(--ok); font-weight: 600; }
 .banner.mainnet { background: var(--bad-bg); color: var(--bad); }
+.banner.rehearsal { background: var(--warn-bg); color: var(--warn); }
 .note { padding: 8px 12px; border-radius: 6px; margin: 8px 0; }
 .note.warn { background: var(--warn-bg); color: var(--warn); }
 .note.bad { background: var(--bad-bg); color: var(--bad); }

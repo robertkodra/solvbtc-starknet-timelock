@@ -71,20 +71,20 @@ const isCall = (c) =>
   c && typeof c.contractAddress === "string" && typeof c.entrypoint === "string" && Array.isArray(c.calldata);
 
 /**
- * migration.json (an array of calls), op-*.json (schedule / execute / cancel), or {calls} such as
- * pause.json. A {calls} file may name its signer ("owner", "multisig"); without one, the signer
- * isn't checked.
+ * op-*.json (schedule / execute / cancel), or a {calls} file such as mirror.json, migration.json
+ * or pause.json. Every file names the NETWORK it was built for. A {calls} file may name its
+ * signer, as a configured name ("owner", "multisig") or an address; without one, the signer isn't
+ * checked.
  */
 function parse(name, json) {
   const dryRun = name.includes(".dry-run");
-  if (Array.isArray(json) && json.length && json.every(isCall)) {
-    return { name, dryRun, title: "Handover multicall", signer: "owner", actions: { sign: json } };
-  }
+  const network = json && typeof json.network === "string" ? json.network : null;
   if (json && json.multisig && isCall(json.multisig.schedule)) {
     const { schedule, execute, cancel } = json.multisig;
     return {
       name,
       dryRun,
+      network,
       title: json.description,
       signer: "multisig",
       op: json,
@@ -93,9 +93,15 @@ function parse(name, json) {
   }
   if (json && Array.isArray(json.calls) && json.calls.length && json.calls.every(isCall)) {
     const signer = typeof json.signer === "string" ? json.signer : null;
-    return { name, dryRun, title: json.description ?? name, signer, actions: { sign: json.calls } };
+    return { name, dryRun, network, title: json.description ?? name, signer, actions: { sign: json.calls } };
   }
-  throw new Error("not a migration.json, op-*.json or {\"calls\": [...]} file");
+  throw new Error("not an op-*.json or {\"calls\": [...]} file");
+}
+
+/** The address a file's signer stands for: a configured name, or the address itself. */
+function signerAddress(signer) {
+  if (state.config.addresses[signer]) return state.config.addresses[signer];
+  return /^0x[0-9a-fA-F]{1,64}$/.test(signer) ? signer : null;
 }
 
 function renderCall(call, index) {
@@ -133,15 +139,31 @@ function checks() {
   const file = state.file;
   const list = [];
   if (file.dryRun) list.push(["bad", "This is a dry-run file with placeholders: it can't be signed."]);
+  if (file.network !== state.config.network) {
+    list.push([
+      "bad",
+      file.network
+        ? `This file was built for NETWORK=${file.network}, but this page is set up for ${state.config.network}. Rebuild it in a terminal set up for ${state.config.network}.`
+        : `This file doesn't say which NETWORK it was built for. Rebuild it with the current scripts.`,
+    ]);
+  }
+  if (state.config.solv) {
+    const calls = file.actions[state.action];
+    for (const [role, real] of Object.entries(state.config.solv)) {
+      if (calls.some((c) => same(c.contractAddress, real))) {
+        list.push(["bad", `A call goes to Solv's real ${role === "currentOwner" ? "owner" : role} (${real}). A rehearsal only signs calls to the mock and its timelock.`]);
+      }
+    }
+  }
   if (!state.account) {
     list.push(["bad", "Connect a wallet first."]);
   } else {
     const networkOk = same(chainHex(state.chainId), state.config.chainId);
     if (!networkOk) {
       const on = NETWORK_NAMES[chainHex(state.chainId)] ?? state.chainId;
-      list.push(["bad", `The wallet is on ${on}, but this page is set up for ${state.config.network}. Switch networks in the wallet, then reconnect.`]);
+      list.push(["bad", `The wallet is on ${on}, but this page is set up for ${state.config.chain}. Switch networks in the wallet, then reconnect.`]);
     }
-    const expected = file.signer && state.config.addresses[file.signer];
+    const expected = file.signer && signerAddress(file.signer);
     if (!file.signer) {
       if (networkOk) list.push(["ok", "Network matches."]);
       list.push(["warn", "Signer not checked: this file doesn't name one. Make sure the connected account is the one that should sign."]);
@@ -152,6 +174,9 @@ function checks() {
     }
   }
   if (state.config.network === "mainnet") list.push(["warn", "Mainnet: this transaction is real."]);
+  if (state.config.network === "mainnet-rehearsal") {
+    list.push(["warn", "Mainnet rehearsal: this transaction is real and costs STRK, but it targets the mock contracts, not Solv's."]);
+  }
   return list;
 }
 
@@ -343,10 +368,12 @@ async function sign() {
     } else {
       result = await state.wallet.account.execute(calls);
     }
-    const hash = result.transaction_hash;
+    const hash = result?.transaction_hash;
     $("result").replaceChildren(
-      note("ok", "Submitted to the wallet. From a multisig, it runs once enough signers confirm it in their wallets."),
-      el("p", { class: "mono" }, el("a", { href: VOYAGER_TX[state.config.network] + hash, target: "_blank", rel: "noopener" }, hash)),
+      note("ok", "Submitted to the wallet. If the account needs approvals (a policy or other signers), it is sent once they are given."),
+      hash
+        ? el("p", { class: "mono" }, el("a", { href: VOYAGER_TX[state.config.chain] + hash, target: "_blank", rel: "noopener" }, hash))
+        : note("warn", `The wallet returned no transaction hash (${JSON.stringify(result)}). Find the transaction in the wallet.`),
     );
   } catch (error) {
     console.error("Wallet error", error);
@@ -360,7 +387,8 @@ async function init() {
   state.config = await (await fetch("/config.json")).json();
   const banner = $("network");
   banner.textContent = `Network: ${state.config.network}`;
-  if (state.config.network === "mainnet") banner.classList.add("mainnet");
+  if (state.config.chain === "mainnet") banner.classList.add(state.config.rehearsal ? "rehearsal" : "mainnet");
+  if (state.config.rehearsal) banner.after(el("p", { class: "note warn" }, state.config.banner));
   banner.after(
     el(
       "p",
@@ -378,7 +406,7 @@ async function init() {
       ? names.map((name) =>
           el("button", { onclick: async () => load(name, await (await fetch(`/out/${encodeURIComponent(name)}`)).text()) }, name),
         )
-      : [el("span", { class: "muted" }, "None yet: run npm run migration, op or pause-calls first.")]),
+      : [el("span", { class: "muted" }, "None yet: run npm run mirror, migration, op or pause-calls first.")]),
   );
   $("picker").addEventListener("change", async (event) => {
     const file = event.target.files[0];

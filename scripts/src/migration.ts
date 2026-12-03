@@ -4,10 +4,10 @@
 //   SOLV_TIMELOCK=0x... SOLV_MULTISIG=0x... npm run migration -- --simulate
 //   npm run migration -- --dry-run   (placeholders allowed, no checks; simulates; writes the
 //                                     .dry-run.json replayed by tests/test_script_payloads.cairo)
-//   NETWORK=sepolia ... OWNER_PRIVATE_KEY=0x... npm run migration -- --send   (rehearsals only)
+//   NETWORK=sepolia ... OWNER_PRIVATE_KEY=0x... npm run migration -- --send   (Sepolia only)
 //
-// On mainnet the owner signs scripts/out/migration.json in their wallet, or migration.toml with
-// `sncast multicall run`; their key never goes into an environment variable here.
+// On mainnet, rehearsal or real, the owner signs scripts/out/migration.json in their wallet, or
+// migration.toml with `sncast multicall run`; their key never goes into an environment variable.
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { Account, TransactionType, shortString, stark, type Call } from "starknet";
@@ -18,6 +18,7 @@ import {
   MIN_DELAY,
   MULTISIG,
   NETWORK,
+  REHEARSAL,
   Roles,
   TIMELOCK,
   TOKEN,
@@ -45,7 +46,7 @@ const timelock =
 if (!timelock) fail("Set SOLV_TIMELOCK to the deployed timelock (or pass --dry-run).");
 if (isPlaceholder(MULTISIG) && !dryRun) fail("Set SOLV_MULTISIG to Solv's multisig (or pass --dry-run).");
 if (values.send && dryRun) fail("--send and --dry-run don't mix.");
-if (values.send && NETWORK === "mainnet") {
+if (values.send && NETWORK !== "sepolia") {
   fail("On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia rehearsals.");
 }
 const ownerKey = process.env.OWNER_PRIVATE_KEY;
@@ -63,8 +64,8 @@ async function checkSetup(timelock: string): Promise<string[]> {
 
   const problems: string[] = [];
   const delay = BigInt((await call(timelock, "get_min_delay"))[0]);
-  // Rehearsals on Sepolia may use a shorter delay; mainnet must be exactly 72h.
-  if (NETWORK === "mainnet" && delay !== BigInt(MIN_DELAY)) problems.push(`min delay is ${delay}, expected ${MIN_DELAY}`);
+  // Rehearsals may use a shorter delay; the real handover must be exactly 72h.
+  if (!REHEARSAL && delay !== BigInt(MIN_DELAY)) problems.push(`min delay is ${delay}, expected ${MIN_DELAY}`);
   // Role holders can't be enumerated, but the address commits to the constructor arguments: if
   // it matches, the multisig is the only proposer and executor and there is no outside admin.
   const expected = expectedTimelockAddress(delay, MULTISIG);
@@ -132,10 +133,12 @@ if (values.simulate || dryRun) {
 const out = new URL("../out/", import.meta.url);
 fs.mkdirSync(out, { recursive: true });
 if (dryRun) {
-  fs.writeFileSync(new URL("migration.dry-run.json", out), JSON.stringify(calls, null, 2) + "\n");
+  const file = { description: "Handover multicall (dry run)", network: NETWORK, signer: "owner", calls };
+  fs.writeFileSync(new URL("migration.dry-run.json", out), JSON.stringify(file, null, 2) + "\n");
   console.log("\nWrote scripts/out/migration.dry-run.json (placeholders; not for signing).");
 } else {
-  fs.writeFileSync(new URL("migration.json", out), JSON.stringify(calls, null, 2) + "\n");
+  const file = { description: "Handover multicall", network: NETWORK, signer: "owner", calls };
+  fs.writeFileSync(new URL("migration.json", out), JSON.stringify(file, null, 2) + "\n");
   const toml = calls
     .map((c) => `[[call]]\ncall_type = "invoke"\ncontract_address = "${c.contractAddress}"\nfunction = "${c.entrypoint}"\ninputs = [${(c.calldata as string[]).map((x) => `"${x}"`).join(", ")}]\n`)
     .join("\n");

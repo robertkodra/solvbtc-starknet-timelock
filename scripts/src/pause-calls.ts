@@ -13,6 +13,7 @@ fs.mkdirSync(out, { recursive: true });
 for (const entrypoint of ["pause", "unpause"]) {
   const file = {
     description: `Multisig ${entrypoint}s the adapter`,
+    network: NETWORK,
     signer: "multisig",
     calls: [{ contractAddress: ADAPTER, entrypoint, calldata: [] }],
   };

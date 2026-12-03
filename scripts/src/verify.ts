@@ -10,7 +10,7 @@ import {
   EXPECTED_TIMELOCK_CLASS_HASH,
   MIN_DELAY,
   MULTISIG,
-  NETWORK,
+  REHEARSAL,
   Roles,
   TIMELOCK,
   TOKEN,
@@ -64,8 +64,8 @@ check("token upgrade delay (seconds)", 0n, async () => BigInt((await call(TOKEN,
 if (timelock) {
   check("timelock class hash = reviewed", EXPECTED_TIMELOCK_CLASS_HASH, () => classHashAt(timelock));
   const delay = BigInt((await call(timelock, "get_min_delay"))[0]);
-  // Rehearsals on Sepolia may use a shorter delay; mainnet must be exactly 72h.
-  if (NETWORK === "mainnet") check("timelock min delay (seconds)", BigInt(MIN_DELAY), async () => delay);
+  // Rehearsals may use a shorter delay; the real handover must be exactly 72h.
+  if (!REHEARSAL) check("timelock min delay (seconds)", BigInt(MIN_DELAY), async () => delay);
   else console.log(`INFO  timelock min delay ${delay}s (rehearsal)`);
   check("timelock DEFAULT_ADMIN: itself", true, hasRole(timelock, Roles.DEFAULT_ADMIN, timelock));
   check("timelock DEFAULT_ADMIN: current owner", false, hasRole(timelock, Roles.DEFAULT_ADMIN, CURRENT_OWNER));

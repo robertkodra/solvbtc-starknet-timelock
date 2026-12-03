@@ -4,7 +4,7 @@
 //
 //   NETWORK=mainnet SOLV_MULTISIG=0x... DEPLOYER_ADDRESS=0x... DEPLOYER_PRIVATE_KEY=0x... npm run deploy
 //     simulates only; add `-- --send` to broadcast
-//   NETWORK=sepolia ... npm run deploy -- --send --min-delay 180   (rehearsals only)
+//   NETWORK=mainnet-rehearsal ... npm run deploy -- --min-delay 600 [--send]   (rehearsals only)
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { Account, CallData, TransactionType, hash, num } from "starknet";
@@ -13,6 +13,7 @@ import {
   MIN_DELAY,
   MULTISIG,
   NETWORK,
+  REHEARSAL,
   Roles,
   TIMELOCK_ARTIFACT,
   TIMELOCK_CASM_ARTIFACT,
@@ -30,12 +31,14 @@ function fail(message: string): never {
 const { values } = parseArgs({
   options: { send: { type: "boolean" }, "min-delay": { type: "string" } },
 });
-if (values["min-delay"] && NETWORK === "mainnet") fail("--min-delay is for testnet rehearsals only.");
+if (values["min-delay"] && !REHEARSAL) fail("--min-delay is for rehearsals only.");
 const minDelay = values["min-delay"] ? Number(values["min-delay"]) : MIN_DELAY;
+if (!Number.isSafeInteger(minDelay) || minDelay <= 0) fail(`--min-delay must be a positive number of seconds, got ${values["min-delay"]}.`);
+// With the same multisig, a 72h timelock here would be the real one (same address).
+if (REHEARSAL && minDelay === MIN_DELAY) {
+  fail(`A rehearsal deploys its own timelock: pass --min-delay with a delay other than ${MIN_DELAY}s, e.g. 600.`);
+}
 
-const deployer = process.env.DEPLOYER_ADDRESS;
-const privateKey = process.env.DEPLOYER_PRIVATE_KEY;
-if (!deployer || !privateKey) fail("Set DEPLOYER_ADDRESS and DEPLOYER_PRIVATE_KEY.");
 if (!process.env.SOLV_MULTISIG || isPlaceholder(MULTISIG)) fail("Set SOLV_MULTISIG to the agreed multisig.");
 
 const sierra = JSON.parse(fs.readFileSync(TIMELOCK_ARTIFACT, "utf8"));
@@ -68,6 +71,11 @@ console.log(`Class hash       ${classHash} (matches reviewed build)`);
 console.log(`Min delay        ${minDelay}s (${readableDelay(minDelay)})`);
 console.log(`Multisig         ${MULTISIG} (proposer, canceller, executor)`);
 console.log(`Timelock address ${expectedAddress}`);
+if (REHEARSAL) console.log(`Real 72h address ${expectedTimelockAddress(MIN_DELAY, MULTISIG)} (not this one)`);
+
+const deployer = process.env.DEPLOYER_ADDRESS;
+const privateKey = process.env.DEPLOYER_PRIVATE_KEY;
+if (!deployer || !privateKey) fail("Set DEPLOYER_ADDRESS and DEPLOYER_PRIVATE_KEY.");
 
 // Reads the deployed configuration back from chain and records it.
 async function checkAndRecord(address: string, deployTx?: string): Promise<never> {

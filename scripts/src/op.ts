@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { CairoCustomEnum, CallData, num, shortString, type Abi, type Call } from "starknet";
-import { MIN_DELAY, TIMELOCK, resolveTarget } from "./config.js";
+import { MIN_DELAY, NETWORK, TIMELOCK, resolveTarget } from "./config.js";
 import { call, provider } from "./chain.js";
 import { readableDelay, timelockPayloads, toTimelockCall } from "./timelock.js";
 
@@ -104,6 +104,7 @@ if (!dryRun) {
 
 const result = {
   description: spec.description,
+  network: NETWORK,
   timelock,
   delaySeconds: delay,
   operationId: payloads.id,

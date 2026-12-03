@@ -13,7 +13,7 @@
     "op": "tsx src/op.ts",
     "pause-calls": "tsx src/pause-calls.ts",
     "typecheck": "tsc --noEmit",
-    "sepolia-mirror": "tsx src/sepolia-mirror.ts",
+    "mirror": "tsx src/mirror.ts",
     "sign": "tsx src/sign-server.ts"
   },
   "dependencies": {

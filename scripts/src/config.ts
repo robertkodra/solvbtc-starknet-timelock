@@ -117,9 +117,9 @@ const MULTISIG_PLACEHOLDER = shortString.encodeShortString("SOLV_MULTISIG_PLACEH
 export const MULTISIG = process.env.SOLV_MULTISIG ?? MULTISIG_PLACEHOLDER;
 export const TIMELOCK = process.env.SOLV_TIMELOCK;
 
-/** Class hash of the reviewed build (Scarb 2.21.0, OpenZeppelin 4.0.1; dev and release agree). */
+/** Class hash of the reviewed build (Scarb 2.22.0, OpenZeppelin 4.0.1; dev and release agree). */
 export const EXPECTED_TIMELOCK_CLASS_HASH =
-  "0x072cadf4388cde1302e61cee493ec0a46986d5847d995fbfbc5261ba405a6939";
+  "0x0002cc915f53488dc3454f854ad5ab8cae9ac1d19ce980569b44129f089fdd92";
 /** Fixed UDC salt, so the timelock's address follows from its class and constructor arguments. */
 export const TIMELOCK_SALT = shortString.encodeShortString("SOLV_TIMELOCK");
 /** Salt of ops/readiness.json, the operation the multisig schedules before the handover. */

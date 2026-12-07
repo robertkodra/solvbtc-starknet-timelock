@@ -142,7 +142,7 @@ Record what changed and the transactions in section 8. Then check again that the
 
 | Tool | Version |
 |---|---|
-| Scarb | 2.21.0 (another version gives another class hash, and `deploy` refuses it) |
+| Scarb | 2.22.0 (another version gives another class hash, and `deploy` refuses it) |
 | Starknet Foundry (`sncast`) | 0.64.1 |
 | Node | 22 or later |
 | Browser | Fordefi extension (the vault) and Ready (the owner account), on mainnet |
@@ -188,7 +188,7 @@ asdf install
 scarb --version && sncast --version && node --version
 scarb build && cd scripts && npm ci
 ```
-Pass: `git rev-parse HEAD` prints the agreed commit hash; `scarb 2.21.0`, `sncast 0.64.1`, Node `v22` or later; the last line exits 0; `scripts/out/` does not exist yet.
+Pass: `git rev-parse HEAD` prints the agreed commit hash; `scarb 2.22.0`, `sncast 0.64.1`, Node `v22` or later; the last line exits 0; `scripts/out/` does not exist yet.
 
 ### Step 2. Set the environment for mainnet
 
@@ -232,7 +232,7 @@ npm run deploy
 ```
 Pass, in this order:
 - `Network          mainnet`
-- `Class hash       0x72cadf4388cde1302e61cee493ec0a46986d5847d995fbfbc5261ba405a6939 (matches reviewed build)`
+- `Class hash       0x2cc915f53488dc3454f854ad5ab8cae9ac1d19ce980569b44129f089fdd92 (matches reviewed build)`
 - `Min delay        259200s (72h)`
 - `Multisig         <SOLV_MAINNET_MULTISIG> (proposer, canceller, executor)`
 - `Timelock address <TIMELOCK>`: note it.
@@ -275,7 +275,7 @@ Pass: `27/27 checks passed (expecting state before migration)`, including:
 - `PASS  timelock address = deployed for multisig`
 - `PASS  timelock DEFAULT_ADMIN: itself`, and `PROPOSER`, `CANCELLER`, `EXECUTOR` for the multisig
 
-Also open the timelock on Voyager and check its class hash is `0x072cadf4…6939`. We run the same `verify` on our side.
+Also open the timelock on Voyager and check its class hash is `0x0002cc91…dd92`. We run the same `verify` on our side.
 
 ### Step 7. The multisig schedules the readiness op
 
@@ -420,7 +420,7 @@ Nothing has moved. Stop, fix, and repeat from the step named.
 | `Set SOLV_MULTISIG to the agreed multisig.` | `SOLV_MULTISIG` not exported | Step 2 |
 | `NETWORK=mainnet, but MIRROR_… is set (left from a rehearsal?). Unset it.` | The terminal still holds the rehearsal's exports | Open new terminals, or `unset` the variables it names |
 | `No contract deployed at SOLV_MULTISIG …` | Wrong address, or the vault is not activated yet | Check the address; activate the vault in Fordefi |
-| `Built class hash … != reviewed …` | Wrong Scarb version or changed sources | Step 1: Scarb 2.21.0, clean checkout of `<MAINNET_TAG>` |
+| `Built class hash … != reviewed …` | Wrong Scarb version or changed sources | Step 1: Scarb 2.22.0, clean checkout of `<MAINNET_TAG>` |
 | `--min-delay is for rehearsals only.` | `--min-delay` on mainnet | Drop it; mainnet is always 72h |
 | `Address taken by another class (…)` | Something else sits at the timelock address | Stop and contact us |
 | `Simulation reverted:` in `deploy`, or an RPC error about fees or balance | The declare or deploy would fail as simulated | Check the deployer is deployed and holds STRK; otherwise stop and send us the output |

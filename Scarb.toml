@@ -5,7 +5,7 @@ edition = "2024_07"
 description = "OpenZeppelin TimelockController for SolvBTC's LayerZero OFT on Starknet"
 
 [dependencies]
-starknet = "2.21.0"
+starknet = "2.22.0"
 openzeppelin_access = "4.0.1"
 openzeppelin_governance = "4.0.1"
 openzeppelin_interfaces = "2.2.0"
@@ -14,7 +14,7 @@ openzeppelin_utils = "2.2.0"
 
 [dev-dependencies]
 snforge_std = "0.64.1"
-assert_macros = "2.21.0"
+assert_macros = "2.22.0"
 
 [lib]
 

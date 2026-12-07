@@ -29,7 +29,7 @@ Mainnet addresses are in [scripts/src/config.ts](scripts/src/config.ts).
 - **Constructor:** `(min_delay, proposers, executors, admin)`.
 - **Deployed with:** `min_delay = 259200` (72h); the multisig as proposer and executor; `admin = 0`, so the timelock administers itself.
 - **Address:** deployed through the UDC with salt `SOLV_TIMELOCK` and no deployer in the address. So the address follows from the class hash and the constructor arguments, and `migration` and `verify` recompute it instead of trusting it.
-- **Class hash:** `0x072cadf4388cde1302e61cee493ec0a46986d5847d995fbfbc5261ba405a6939`
+- **Class hash:** `0x0002cc915f53488dc3454f854ad5ab8cae9ac1d19ce980569b44129f089fdd92`
 
 ## Layout
 
@@ -108,7 +108,7 @@ Run these from `scripts/` with `SOLV_MULTISIG` set, and `SOLV_TIMELOCK` once the
 
 ## Build and test
 
-The toolchain is pinned in [.tool-versions](.tool-versions): Scarb 2.21.0 and Starknet Foundry 0.64.1. The fork tests read mainnet through `https://mainnet.nodes.starknet.org/rpc/v0_10`, which must serve block 17075000. `scarb test` runs them on one thread to stay under that RPC's rate limit.
+The toolchain is pinned in [.tool-versions](.tool-versions): Scarb 2.22.0 and Starknet Foundry 0.64.1. The fork tests read mainnet through `https://mainnet.nodes.starknet.org/rpc/v0_10`, which must serve block 17075000. `scarb test` runs them on one thread to stay under that RPC's rate limit.
 
 ```bash
 scarb test

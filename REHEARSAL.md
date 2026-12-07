@@ -26,7 +26,7 @@ Toolchain:
 
 | Tool | Version |
 |---|---|
-| Scarb | 2.21.0 (another version gives another class hash, and `deploy` refuses it) |
+| Scarb | 2.22.0 (another version gives another class hash, and `deploy` refuses it) |
 | Starknet Foundry (`sncast`) | 0.64.1 |
 | Node | 22 or later |
 | Browser | Fordefi extension (the vault) and the mock owner's wallet |
@@ -68,7 +68,7 @@ nvm install 22
 scarb --version && sncast --version && node --version
 scarb build && cd scripts && npm ci
 ```
-Pass: `scarb 2.21.0`, `sncast 0.64.1`, Node `v22` or later, the last line exits 0, and `scripts/out/` does not exist yet.
+Pass: `scarb 2.22.0`, `sncast 0.64.1`, Node `v22` or later, the last line exits 0, and `scripts/out/` does not exist yet.
 
 **2. Build the mock.** Computes the mock's addresses, checks the mock copies today's real limits, simulates its deployment against live mainnet, and writes it to `mirror.json`: one transaction from the mock owner that deploys the token and the adapter through the Universal Deployer and sets the limits. Nothing is sent yet. `MIRROR_RUN` is any number this owner hasn't used.
 ```bash

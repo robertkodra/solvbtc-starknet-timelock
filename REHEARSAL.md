@@ -253,6 +253,8 @@ Fordefi notes (these go into [MAINNET.md](MAINNET.md)): how a request from the p
 | Timelock address | Commits to 600s: never the real one | Commits to 72h |
 | Timelock class | Declared in step 5 | Already declared by the rehearsal: no declare line |
 | Page | Amber banner; box 4 `Mainnet rehearsal: …` | Red banner; box 4 `Mainnet: this transaction is real.` |
+| Pause | Sent: the vault pauses and unpauses the mock (step 14) | Only checked with `pause-calls`. Nothing is paused |
+| A change through the timelock | Steps 12, 13 and 15, within the call | After the handover, as the first operation (MAINNET.md section 7) |
 | Execute | After ~10 minutes | After 72h or more |
 | Attempts | Repeatable with a new `MIRROR_RUN` | One shot |
 

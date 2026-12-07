@@ -2,7 +2,7 @@
 
 **Private.** It describes how SolvBTC's Starknet admin seats move, before that is public.
 
-This is the runbook for the real handover on Starknet mainnet. It follows the mainnet rehearsal against a mock ([REHEARSAL.md](REHEARSAL.md)) step for step where it can, and says where the real run differs. You create the multisig, deploy the timelock, and the current owner signs one transaction that moves every admin seat to the timelock. That transaction cannot be repeated or undone: read the whole document before the day, and settle the decisions in section 3 first.
+This is the runbook for the real handover on Starknet mainnet. It follows the mainnet rehearsal against a mock ([REHEARSAL.md](REHEARSAL.md)) step for step where it can, and says where the real run differs. You set up the multisig (a Fordefi vault), deploy the timelock, and the current owner signs one transaction that moves every admin seat to the timelock. That transaction cannot be repeated or undone: read the whole document before the day, and settle the decisions in section 3 first.
 
 Wallets: the multisig is a **Fordefi** vault, signed through the Fordefi extension, as in the rehearsal. The owner account is signed from the wallet that holds it today: it is an Argent account, so **Ready** (formerly Argent X).
 
@@ -48,6 +48,8 @@ The contracts involved on mainnet, fixed in [scripts/src/config.ts](scripts/src/
 | Timelock class | Declared by the rehearsal's `deploy` | Already declared if the rehearsal ran: no `declare` line, no `Declare tx`. Otherwise `deploy` declares it first |
 | Handover | Page (`migration.json`) | Page (`migration.json`) or `sncast` with `migration.toml`. `migration --send` is refused: `On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia only.` |
 | Signing page | Amber banner `Network: mainnet-rehearsal`; box 4 `Mainnet rehearsal: …` | Red banner `Network: mainnet`; box 4 `Mainnet: this transaction is real.` (see 5.0). It refuses files built for another `NETWORK`, so rehearsal files can't be signed here |
+| Pause | Sent: the vault pauses and unpauses the mock (rehearsal step 14) | Only checked (step 13). Nothing is paused |
+| A change through the timelock | Scheduled, refused early and executed within the call (rehearsal steps 12, 13, 15) | After the handover, as the first operation in section 7 |
 | Waiting | ~10 minutes | 72h or more for every change through the timelock |
 | Attempts | Repeatable with a new mock | One shot. The owner gives up its seats in the same transaction that hands them over |
 
@@ -133,7 +135,7 @@ Record what changed and the transactions in section 8. Then check again that the
 
 - Watch the timelock (address from step 6) for its events: `CallScheduled` (a change was scheduled, with the calls), `CallExecuted`, `CallCancelled`, `CallSalt`, `MinDelayChanged`, and role changes. Any `CallScheduled` that nobody expected must be investigated within the 72h.
 - Watch the adapter for pause and unpause, and for role grants or revokes.
-- Someone on call who can get the multisig to its threshold to **cancel** a scheduled change, or **pause** bridging, within hours: `<ON_CALL>`.
+- Someone on call who can get the vault's policy approved to **cancel** a scheduled change, or **pause** bridging, within hours: `<ON_CALL>`.
 - Know how to read a scheduled operation: `npm run op -- <spec>` prints its status (section 7).
 
 ### 4.6 Toolchain and code
@@ -575,7 +577,7 @@ Voyager links: `https://voyager.online/tx/<hash>` and `https://voyager.online/co
 | 13 | pause-calls | Not paused; role held by multisig | | — |
 | 14 | Cancel readiness op | `not scheduled` | | |
 | 15 | verify after | 27/27 | | — |
-| 7 | First operation scheduled | Executable from ___ | | |
-| 7 | First operation executed | `done`; verify 27/27 | | |
+| §7 | First operation scheduled | Executable from ___ | | |
+| §7 | First operation executed | `done`; verify 27/27 | | |
 
 Wallet notes (Fordefi and Ready):

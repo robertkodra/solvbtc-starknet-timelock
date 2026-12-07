@@ -19,8 +19,8 @@ Have ready on Starknet mainnet:
 | Fordefi vault (the multisig) | A Starknet vault, activated (deployed) on-chain and funded with STRK, with its approval policy set as planned for mainnet: approvers and threshold. Approvers available on the call. It can be the vault you will use on the day: the rehearsal timelock has its own address (it commits to the 600s delay) |
 | Fordefi extension | In the browser that opens the signing page, logged in to a user who can initiate transactions from the vault |
 | Mock owner account | Any deployed mainnet account you hold in a browser wallet, not the vault. Plays today's owner: deploys the mock, then signs the handover |
-| Deployer account | Any deployed mainnet account whose private key you can put in an environment variable. Declares and deploys the timelock; gets no rights on it. Not the vault or the mock owner |
-| STRK | On the mock owner (2 transactions), the vault (about 7) and the deployer (declare and deploy). Each simulation prints its fee |
+| Deployer account | Any deployed mainnet account whose private key you can put in an environment variable. Deploys the timelock; gets no rights on it. Not the vault or the mock owner |
+| STRK | On the mock owner (2 transactions), the vault (about 7) and the deployer (the deploy). Each simulation prints its fee |
 
 Toolchain:
 
@@ -41,7 +41,7 @@ What the page shows in a rehearsal:
 - The banner says `Network: mainnet-rehearsal`, in amber, then the warning `MAINNET REHEARSAL: real Starknet mainnet transactions that cost STRK, against the mock adapter and token, not Solv's.`, then the addresses it knows. `adapter`, `token` and `owner` must be the mock's, never the addresses in [MAINNET.md](MAINNET.md) section 1.
 - Box 4 always shows `Mainnet rehearsal: this transaction is real and costs STRK, but it targets the mock contracts, not Solv's.`. That warning alone is the pass: it means the network, the file and the signer match. Any other line in box 4 means stop.
 
-To sign: connect the wallet, click the file, pick the action, check box 4, click **Sign with wallet**, confirm, approve in the wallet. From the vault, the Fordefi extension takes the transaction and the vault's approval policy decides who else approves before Fordefi sends it. Fordefi simulates a transaction before signing and refuses one that would fail. How the request, the approvals and a refusal look in Fordefi, and whether the page gets a transaction hash back: recorded in this rehearsal (results, "Fordefi notes").
+To sign: connect the wallet, click the file, pick the action, check box 4, click **Sign with wallet**, confirm, approve in the wallet. From the vault, the Fordefi extension takes the transaction and the vault's approval policy decides who else approves before Fordefi sends it. Don't count on Fordefi to stop a transaction that would fail: in our own run it sent one, and the chain reverted it (step 13). How the request and the approvals look in Fordefi, and whether the page gets a transaction hash back: recorded in this rehearsal (results, "Fordefi notes").
 
 To switch account: **Disconnect** on the page (it only forgets the account), select the other account in the wallet, **Connect** again.
 
@@ -105,15 +105,15 @@ export DEPLOYER_ADDRESS=<DEPLOYER_ADDRESS>
 read -rs DEPLOYER_PRIVATE_KEY && export DEPLOYER_PRIVATE_KEY
 npm run deploy -- --min-delay 600
 ```
-Pass: `(matches reviewed build)`, `600s (10m)`, `Timelock address <TIMELOCK>`, then `Real 72h address … (not this one)`: a different address, the one the real handover will use with this vault. Then `Simulated        declare ok` (the class isn't on mainnet yet), `Simulated        deploy  ok`, `Simulation only`.
+Pass: `(matches reviewed build)`, `600s (10m)`, `Timelock address <TIMELOCK>`, then `Real 72h address … (not this one)`: a different address, the one the real handover will use with this vault. Then `Simulated        deploy  ok`, `Simulation only`. There is no `declare` line: the class is already declared on mainnet (transaction `0x4e65db39bc461f4f69b83f04a3e3c95ff2e8d67a724a44cd48743c22ea962ca`).
 
-**5. Deploy the timelock.** Declares the reviewed class on mainnet and deploys the timelock with the vault as proposer, canceller and executor, and the timelock as its own admin. The deployer gets no rights. The declaration stays: on the day, `deploy` finds the class declared and skips that step.
+**5. Deploy the timelock.** Deploys the timelock from the reviewed class, which is already declared on mainnet, with the vault as proposer, canceller and executor, and the timelock as its own admin. The deployer gets no rights.
 ```bash
 # T1
 npm run deploy -- --send --min-delay 600
 unset DEPLOYER_PRIVATE_KEY DEPLOYER_ADDRESS
 ```
-Pass: `Declare tx` and `Deploy tx`, all six `Checks` `true`, then `Timelock at <TIMELOCK>`, the same address as step 4.
+Pass: `Deploy tx`, all six `Checks` `true`, then `Timelock at <TIMELOCK>`, the same address as step 4.
 
 **6. Confirm the timelock.** Checks it is the reviewed contract, at the address that follows from your vault and the 600s delay, with the right roles. No seat has moved yet. Export in T1 and T2, and restart the page.
 ```bash
@@ -167,7 +167,7 @@ Page: vault, `op-raise-ethereum-outbound-limit.json`, action `schedule`. Re-run 
 Pass: `status        scheduled, executable from <T>`. Note `<T>`.
 
 **13. Try to execute early.** Proves the delay is enforced. Immediately, same file, action `execute`, from the vault.
-Pass: Fordefi refuses before sending, because its simulation fails. Record what it shows: `<FORDEFI_EARLY_EXECUTE_MESSAGE>`. The timelock's own reason is `Timelock: expected Ready op`. If it is sent anyway, it must land before `<T>` and revert with that reason.
+Pass: the change does not happen. Either Fordefi refuses it before sending, or it is sent and reverts on-chain with `Timelock: expected Ready op` (a small fee, nothing changes). In our own run with a Fordefi vault it was sent and reverted: the timelock enforces the delay, not Fordefi. Record which of the two you saw and what Fordefi showed. If it is sent, it must land before `<T>`.
 
 **14. Pause and unpause during the wait.** The one instant power: the vault stops and restarts bridging on the mock without the timelock.
 ```bash
@@ -204,7 +204,7 @@ Addresses: mock adapter `____`, mock token `____`, mock owner `____`, vault (pol
 |---|---|---|---|---|
 | 2 | Mock owner deploys the mock | Succeeded | | |
 | 3 | verify before | 15/15 | | — |
-| 5 | Declare and deploy timelock | All checks `true` | | declare: / deploy: |
+| 5 | Deploy timelock | All checks `true` | | |
 | 6 | verify before, with timelock | 26/26 | | — |
 | 7 | Vault schedules readiness op | Scheduled | | |
 | 8 | Simulate handover | Succeeded | | — |
@@ -212,13 +212,13 @@ Addresses: mock adapter `____`, mock token `____`, mock owner `____`, vault (pol
 | 10 | verify after | 26/26 | | — |
 | 11 | Old owner re-simulates | Reverted, `Caller is missing role` | | — |
 | 12 | Schedule rate-limit change | Scheduled, executable from T | | |
-| 13 | Execute before T | Refused by Fordefi | | |
+| 13 | Execute before T | Refused by Fordefi, or sent and reverted | | |
 | 14 | Pause, unpause | `true`, then `false` | | |
 | 15 | Execute after T | Limit 5 → 10, op `done` | | |
 | 16 | Cancel readiness op | `not scheduled` | | |
 | 17 | verify after | 26/26 | | — |
 
-Fordefi notes (these go into [MAINNET.md](MAINNET.md)): how a request from the page appears in Fordefi; who approved and how; whether the page showed a transaction hash; the early-execute refusal text (step 13); anything that differed from this runbook.
+Fordefi notes (these go into [MAINNET.md](MAINNET.md)): how a request from the page appears in Fordefi; who approved and how; whether the page showed a transaction hash; what happened on the early execute (step 13); anything that differed from this runbook.
 
 ## Troubleshooting
 
@@ -251,7 +251,7 @@ Fordefi notes (these go into [MAINNET.md](MAINNET.md)): how a request from the p
 | Delay check | `migration` and `verify` accept any delay | Both require exactly 259200s |
 | `verify` with a timelock | 26 checks | 27 checks (one more for the delay) |
 | Timelock address | Commits to 600s: never the real one | Commits to 72h |
-| Timelock class | Declared in step 5 | Already declared by the rehearsal: no declare line |
+| Timelock class | Already declared on mainnet: no declare line | The same |
 | Page | Amber banner; box 4 `Mainnet rehearsal: …` | Red banner; box 4 `Mainnet: this transaction is real.` |
 | Pause | Sent: the vault pauses and unpauses the mock (step 14) | Only checked with `pause-calls`. Nothing is paused |
 | A change through the timelock | Steps 12, 13 and 15, within the call | After the handover, as the first operation (MAINNET.md section 7) |

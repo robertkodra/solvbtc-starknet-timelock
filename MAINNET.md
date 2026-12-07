@@ -45,11 +45,11 @@ The contracts involved on mainnet, fixed in [scripts/src/config.ts](scripts/src/
 | Delay | 600s via `--min-delay` | 72h (259200s), fixed. `deploy -- --min-delay` is refused: `--min-delay is for rehearsals only.` |
 | Delay check | `migration` and `verify` accept any delay | Both require exactly 259200s. `verify` has one more row, so it shows 27 checks where the rehearsal showed 26 |
 | Timelock | Its own address (it commits to the 600s delay) | The 72h address for the vault, printed by the rehearsal's `deploy` as `Real 72h address` |
-| Timelock class | Declared by the rehearsal's `deploy` | Already declared if the rehearsal ran: no `declare` line, no `Declare tx`. Otherwise `deploy` declares it first |
+| Timelock class | Already declared on mainnet: no `declare` line, no `Declare tx` | The same |
 | Handover | Page (`migration.json`) | Page (`migration.json`) or `sncast` with `migration.toml`. `migration --send` is refused: `On mainnet the owner signs scripts/out/migration.json (wallet) or migration.toml (sncast). --send is for Sepolia only.` |
 | Signing page | Amber banner `Network: mainnet-rehearsal`; box 4 `Mainnet rehearsal: …` | Red banner `Network: mainnet`; box 4 `Mainnet: this transaction is real.` (see 5.0). It refuses files built for another `NETWORK`, so rehearsal files can't be signed here |
 | Pause | Sent: the vault pauses and unpauses the mock (rehearsal step 14) | Only checked (step 13). Nothing is paused |
-| A change through the timelock | Scheduled, refused early and executed within the call (rehearsal steps 12, 13, 15) | After the handover, as the first operation in section 7 |
+| A change through the timelock | Scheduled, tried early without effect and executed within the call (rehearsal steps 12, 13, 15) | After the handover, as the first operation in section 7 |
 | Waiting | ~10 minutes | 72h or more for every change through the timelock |
 | Attempts | Repeatable with a new mock | One shot. The owner gives up its seats in the same transaction that hands them over |
 
@@ -116,8 +116,8 @@ The timelock address follows from this vault's address, so fix the vault before 
 
 ### 4.3 A deployer account
 
-- Any deployed mainnet account whose private key you can put in an environment variable. `npm run deploy` needs the key even to simulate. It declares the timelock class if the rehearsal hasn't, and deploys the timelock; it gets no rights on the timelock (step 5 checks it).
-- STRK for the declare and the deploy. The simulation in step 4 prints the fee.
+- Any deployed mainnet account whose private key you can put in an environment variable. `npm run deploy` needs the key even to simulate. It deploys the timelock (the class is already declared on mainnet, transaction `0x4e65db39bc461f4f69b83f04a3e3c95ff2e8d67a724a44cd48743c22ea962ca`); it gets no rights on the timelock (step 5 checks it).
+- STRK for the deploy. The simulation in step 4 prints the fee.
 - The key stays on your machine: type it with `read -rs` (step 2), unset it after step 5. Never paste it into a file, a chat or the page. It must not be the owner or the multisig.
 
 ### 4.4 Last instant changes
@@ -167,7 +167,7 @@ What the page shows on mainnet:
 - **Sign with wallet** opens a browser confirmation, `Ask the wallet to sign this?`, with a line starting `MAINNET:` that names the file, the action, the number of calls and the account. Then the wallet shows the transaction: check the contract and function names there too.
 - After the wallet accepts it, the page shows `Submitted to the wallet.` and a Voyager link to the transaction, or says the wallet returned no transaction hash.
 
-To sign: connect the wallet, click the file, pick the action, check box 4 as above, click **Sign with wallet**, confirm, approve in the wallet. From the vault, the Fordefi extension takes the transaction and the vault's approval policy decides who else approves before Fordefi sends it, as recorded in the rehearsal: `<FORDEFI_FLOW>`. Fordefi simulates a transaction before signing and refuses one that would fail.
+To sign: connect the wallet, click the file, pick the action, check box 4 as above, click **Sign with wallet**, confirm, approve in the wallet. From the vault, the Fordefi extension takes the transaction and the vault's approval policy decides who else approves before Fordefi sends it, as you recorded in your rehearsal. Don't count on Fordefi to stop a transaction that would fail: in our rehearsal it sent an early `execute`, and the timelock reverted it.
 
 To switch account: **Disconnect** on the page (it only forgets the account), select the other account in the wallet, **Connect** again.
 
@@ -236,10 +236,10 @@ Pass, in this order:
 - `Min delay        259200s (72h)`
 - `Multisig         <SOLV_MAINNET_MULTISIG> (proposer, canceller, executor)`
 - `Timelock address <TIMELOCK>`: note it.
-- `Simulated        deploy  ok, fee ~… STRK`, preceded by `Simulated        declare ok, fee ~… STRK` only if the class isn't declared yet (the rehearsal declares it)
+- `Simulated        deploy  ok, fee ~… STRK`
 - `Simulation only (~… STRK). Re-run with --send to broadcast.`
 
-The rehearsal declared the class, so normally there is no `declare` line. If the address already holds the timelock (anyone can deploy the identical one, see below), you get `Already deployed with this configuration.` and the checks of step 5 instead: that is the same contract. Run the `unset` line of step 5, then continue at step 6.
+The class is already declared on mainnet, so there is no `declare` line. If the address already holds the timelock (anyone can deploy the identical one, see below), you get `Already deployed with this configuration.` and the checks of step 5 instead: that is the same contract. Run the `unset` line of step 5, then continue at step 6.
 
 **Why the address is known in advance.** The timelock is deployed through the Universal Deployer with the fixed salt `SOLV_TIMELOCK` and no deployer in the address. So its address follows from three things only: the class hash (the reviewed build), the multisig, and the 72h delay. Anyone who deploys it with the same three gets the same address and the same configuration; a different multisig or delay gives a different address. `migration` and `verify` recompute it instead of trusting `SOLV_TIMELOCK`.
 
@@ -252,13 +252,13 @@ Pass: the printed address equals `Timelock address` above, on both sides (leadin
 
 ### Step 5. Deploy the timelock
 
-Deploys the timelock (and declares the class first if it isn't yet), with the multisig as proposer, canceller and executor and the timelock as its own admin. The deployer gets no rights.
+Deploys the timelock with the multisig as proposer, canceller and executor and the timelock as its own admin. The deployer gets no rights.
 ```bash
 # T1
 npm run deploy -- --send
 unset DEPLOYER_PRIVATE_KEY DEPLOYER_ADDRESS
 ```
-Pass: a `Deploy tx` line (after a `Declare tx` line only if the class wasn't declared), then `Checks` with all six `true` (`minDelay`, `proposer`, `canceller`, `executor`, `selfAdmin`, `deployerHasNoAdmin`), then `Timelock at <TIMELOCK>. Saved to scripts/out/deployment-mainnet.json`, the same address as step 4. Record the transactions.
+Pass: a `Deploy tx` line, then `Checks` with all six `true` (`minDelay`, `proposer`, `canceller`, `executor`, `selfAdmin`, `deployerHasNoAdmin`), then `Timelock at <TIMELOCK>. Saved to scripts/out/deployment-mainnet.json`, the same address as step 4. Record the transaction.
 
 ### Step 6. Confirm the timelock and its address
 
@@ -423,7 +423,7 @@ Nothing has moved. Stop, fix, and repeat from the step named.
 | `Built class hash … != reviewed …` | Wrong Scarb version or changed sources | Step 1: Scarb 2.22.0, clean checkout of `<MAINNET_TAG>` |
 | `--min-delay is for rehearsals only.` | `--min-delay` on mainnet | Drop it; mainnet is always 72h |
 | `Address taken by another class (…)` | Something else sits at the timelock address | Stop and contact us |
-| `Simulation reverted:` in `deploy`, or an RPC error about fees or balance | The declare or deploy would fail as simulated | Check the deployer is deployed and holds STRK; otherwise stop and send us the output |
+| `Simulation reverted:` in `deploy`, or an RPC error about fees or balance | The deploy would fail as simulated | Check the deployer is deployed and holds STRK; otherwise stop and send us the output |
 | `Set SOLV_TIMELOCK to the deployed timelock (or pass --dry-run).` | T1 lacks `SOLV_TIMELOCK` | Step 6 |
 | `Pre-flight check failed:` `no contract deployed at SOLV_TIMELOCK` / `timelock class … is not the reviewed …` | `SOLV_TIMELOCK` is wrong | Export the address from step 5; do not sign anything |
 | `Pre-flight check failed:` `min delay is …, expected 259200` / `SOLV_TIMELOCK is not the timelock deployed for this multisig and delay (expected …)` | The timelock or the multisig variable does not match | Check `SOLV_MULTISIG` and `SOLV_TIMELOCK` against section 8; do not sign anything |
@@ -478,7 +478,7 @@ Every change to the adapter, the endpoint configuration, the token's governance 
    It prints the operation id, `delay         259200s (72h)` and the status, and writes `scripts/out/op-<name>.json`.
 3. **Schedule:** page, vault, `op-<name>.json`, action `schedule`. The page shows under "What the timelock will run once the delay has passed" the calls themselves: check them. Collect the approvals in Fordefi. Re-run `op`: `status        scheduled, executable from <T>`.
 4. **Wait** at least 72h. Monitoring sees the `CallScheduled` event; this is the window for anyone to object and the multisig to cancel.
-5. **Execute:** after `<T>`, same file, action `execute`. Before `<T>`, Fordefi's simulation fails (`Timelock: expected Ready op`) and Fordefi refuses before sending; what it shows was recorded in the rehearsal: `<FORDEFI_EARLY_EXECUTE_MESSAGE>`. Re-run `op`: `status        done`.
+5. **Execute:** after `<T>`, same file, action `execute`. Before `<T>` it cannot work: Fordefi refuses it, or it is sent and reverts with `Timelock: expected Ready op` (a small fee, nothing changes). Re-run `op`: `status        done`.
 
 ### Cancel
 
@@ -503,7 +503,7 @@ Before the first real change, run a harmless one end to end on mainnet, so the m
   "calls": [{ "to": "timelock", "entrypoint": "get_min_delay", "args": {} }]
 }
 ```
-Save it as `scripts/ops/first-op.json`, then `npm run op -- ops/first-op.json`, schedule, try `execute` once early (Fordefi must refuse), and execute after `<T>`. Pass: `status        done`, and `npm run verify -- --expect after` still `27/27`. If section 3.3 decided to add roles after the handover, that operation comes first instead, and serves the same purpose.
+Save it as `scripts/ops/first-op.json`, then `npm run op -- ops/first-op.json`, schedule, try `execute` once early (it must fail: refused by Fordefi, or sent and reverted), and execute after `<T>`. Pass: `status        done`, and `npm run verify -- --expect after` still `27/27`. If section 3.3 decided to add roles after the handover, that operation comes first instead, and serves the same purpose.
 
 ### Other changes
 
@@ -566,7 +566,7 @@ Voyager links: `https://voyager.online/tx/<hash>` and `https://voyager.online/co
 | 4.4 | Last instant changes by the owner | As planned, or none | | |
 | 3 | verify before | 15/15 | | — |
 | 4 | Simulate deploy; addresses agree | Simulation only; three equal addresses | | — |
-| 5 | Declare and deploy timelock | All checks `true` | | declare: / deploy: |
+| 5 | Deploy timelock | All checks `true` | | |
 | 6 | verify before, with timelock | 27/27 | | — |
 | 7 | Schedule readiness op | Scheduled, executable from ___ | | |
 | 8 | Pre-flight and simulate | Succeeded | | — |
